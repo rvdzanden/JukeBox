@@ -357,6 +357,13 @@
     </div>
 
     <div class="set">
+      <div class="lbl"><b>🔊 Fade in/uit tussen nummers</b>
+        <label class="sw"><input type="checkbox" id="sFade"><i></i></label></div>
+      <div class="desc">Zachte overgang: uitfaden aan het eind, infaden bij de start. Werkt bij YouTube en mp3's (Spotify ondersteunt dit niet).</div>
+      <div class="extra">Duur: <input type="number" id="sFadeSec" min="1" max="10" step="1"> seconden</div>
+    </div>
+
+    <div class="set">
       <div class="lbl"><b>Knoppen automatisch verbergen</b>
         <label class="sw"><input type="checkbox" id="sAutohide"><i></i></label></div>
       <div class="desc">Bedieningsbalk en knoppen vervagen als de muis stilstaat.</div>
@@ -671,6 +678,7 @@ function hideStage(){
 /* ---------- eigen mp3 ---------- */
 function initAudio(){
   audioEl=document.getElementById('audiop');
+  audioEl.addEventListener('play',function(){if(CFG.fade){fadeInStart=Date.now();audioEl.volume=0;}else{audioEl.volume=1;}});
   audioEl.addEventListener('ended',function(){markPlayed(idx);next();});
   audioEl.addEventListener('error',function(){toast('MP3 laadt niet — overslaan');skipTimer=setTimeout(next,1500);});
 }
@@ -823,7 +831,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'Lola',cat:false,catSize:100,catStage:false,fotoShow:false,stageGifSize:72,requests:false,guestMsg:false,qrShow:false};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'Lola',cat:false,catSize:100,catStage:false,fotoShow:false,stageGifSize:72,requests:false,guestMsg:false,qrShow:false,fade:false,fadeSec:3};
 var CFG={};
 function loadCfg(){try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}}
 function saveCfg(){try{localStorage.setItem('lola_cfg',JSON.stringify(CFG));}catch(e){}}
@@ -941,6 +949,9 @@ function bindCfgUI(){
   f('sGmsg').onchange=function(){CFG.guestMsg=this.checked;saveCfg();toast(CFG.guestMsg?'Berichtjes aan 💬':'Berichtjes uit');};
   f('sQr').checked=CFG.qrShow;
   f('sQr').onchange=function(){CFG.qrShow=this.checked;saveCfg();updateQr();};
+  f('sFade').checked=CFG.fade; f('sFadeSec').value=CFG.fadeSec;
+  f('sFade').onchange=function(){CFG.fade=this.checked;saveCfg();if(!CFG.fade)restoreVol();toast(CFG.fade?'Fade aan 🔊':'Fade uit');};
+  f('sFadeSec').onchange=function(){var v=parseInt(this.value)||3;CFG.fadeSec=Math.min(10,Math.max(1,v));this.value=CFG.fadeSec;saveCfg();};
   f('sHue').checked=CFG.hueOn; f('sHueIp').value=CFG.hueIp;
   f('sHueMode').value=CFG.hueMode; f('sHueTempo').value=String(CFG.hueTempo);
   f('sHueBri').value=CFG.hueBri; f('sHueFlash').checked=CFG.hueFlash;
@@ -1088,8 +1099,8 @@ function prefetchNext(){
   if(ni!=null&&!TRACKS[ni].videoId&&(TRACKS[ni].type||'yt')==='yt')resolveId(ni);
 }
 function jumpTo(i){leaveCurrent();idx=i;playCurrent();}
-function next(){leaveCurrent();var p=order.indexOf(idx);idx=order[(p+1)%order.length];playCurrent();}
-function prev(){leaveCurrent();var p=order.indexOf(idx);idx=order[(p-1+order.length)%order.length];playCurrent();}
+function next(){quickFadeOut(function(){leaveCurrent();var p=order.indexOf(idx);idx=order[(p+1)%order.length];playCurrent();});}
+function prev(){quickFadeOut(function(){leaveCurrent();var p=order.indexOf(idx);idx=order[(p-1+order.length)%order.length];playCurrent();});}
 
 function onYouTubeIframeAPIReady(){
   player=new YT.Player('player',{height:'100%',width:'100%',
@@ -1098,7 +1109,7 @@ function onYouTubeIframeAPIReady(){
 }
 var lastEnd=0;
 function onState(e){
-  if(e.data===YT.PlayerState.PLAYING){captionsOff();curStarted=true;}
+  if(e.data===YT.PlayerState.PLAYING){captionsOff();curStarted=true;if(CFG.fade){fadeInStart=Date.now();setVol('yt',0);}else{setVol('yt',1);}}
   if(e.data===YT.PlayerState.ENDED){var n=Date.now();if(n-lastEnd<1200)return;lastEnd=n;markPlayed(idx);next();}
 }
 function onError(){clearTimeout(skipTimer);skipTimer=setTimeout(next,1800);}
@@ -1232,6 +1243,50 @@ function sendState(){
   var t=TRACKS[idx]||{};
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({type:'state',id:t.id,title:t.title||'',artist:t.artist||''})}).catch(function(){});
+}
+/* ---------- fade in/uit ---------- */
+var fadeInStart=0;
+function setVol(type,frac){
+  frac=Math.max(0,Math.min(1,frac));
+  if(type==='yt'&&ready&&player&&player.setVolume){try{player.setVolume(Math.round(frac*100));}catch(e){}}
+  if(type==='mp3'&&audioEl){audioEl.volume=frac;}
+}
+function restoreVol(){var t=TRACKS[idx]||{};setVol(t.type||'yt',1);}
+function fadeTick(){
+  if(!CFG.fade)return;
+  var t=TRACKS[idx]||{};var type=t.type||'yt';
+  if(type==='spotify')return;
+  var dur=0,cur=0,playing=false;
+  if(type==='yt'){
+    if(!(ready&&player&&player.getPlayerState))return;
+    if(player.getPlayerState()!==YT.PlayerState.PLAYING)return;
+    playing=true;dur=player.getDuration()||0;cur=player.getCurrentTime()||0;
+  } else if(type==='mp3'){
+    if(!audioEl||audioEl.paused)return;
+    playing=true;dur=audioEl.duration||0;cur=audioEl.currentTime||0;
+  }
+  if(!playing)return;
+  var v=1;
+  if(fadeInStart){
+    var el=(Date.now()-fadeInStart)/1000;
+    if(el<CFG.fadeSec)v=Math.min(v,el/CFG.fadeSec);
+    else fadeInStart=0;
+  }
+  if(dur>2&&dur-cur<=CFG.fadeSec)v=Math.min(v,Math.max(0,(dur-cur)/CFG.fadeSec));
+  setVol(type,v);
+}
+setInterval(fadeTick,200);
+function quickFadeOut(cb){
+  var t=TRACKS[idx]||{};var type=t.type||'yt';
+  var playing=false;
+  if(type==='yt'&&ready&&player&&player.getPlayerState)playing=(player.getPlayerState()===YT.PlayerState.PLAYING);
+  if(type==='mp3'&&audioEl)playing=!audioEl.paused;
+  if(!CFG.fade||type==='spotify'||!playing){cb();return;}
+  var steps=8,i=0;
+  var iv=setInterval(function(){
+    i++;setVol(type,1-i/steps);
+    if(i>=steps){clearInterval(iv);cb();}
+  },60);
 }
 var gmsgQ=[],gmsgBusy=false;
 function queueGmsg(name,msg){gmsgQ.push({name:name,msg:msg});if(!gmsgBusy)nextGmsg();}

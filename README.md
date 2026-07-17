@@ -99,6 +99,7 @@ Handig: zet **"🔳 QR-code op het scherm"** aan; de speler toont dan linksboven
 | Kat volledig scherm / 📸 Fotoshow | Visuals tijdens mp3/Spotify; wisselen elke 20 s willekeurig |
 | Formaat gif-visual | Grootte van de GIF's in de stage-visual |
 | Ondertiteling (CC) | Standaard uit; aan = YouTube bepaalt |
+| 🔊 Fade in/uit | Zachte volume-overgang tussen nummers, instelbare duur (YouTube en mp3; Spotify niet) |
 | 🎤 Verzoeknummers | Gastenpagina aan/uit |
 | 💬 Berichtjes door gasten | Gastberichten op het scherm aan/uit |
 | 🔳 QR-code op het scherm | Scanbare link naar de gastenpagina |
