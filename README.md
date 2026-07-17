@@ -4,6 +4,8 @@ Een stand-alone party-jukebox voor Windows die YouTube-videoclips, eigen mp3's e
 
 Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de bank, en laat je gasten zelf platen aanvragen.
 
+**⬇️ Download: [Jukebox.exe (nieuwste release)](https://github.com/rvdzanden/JukeBox/releases/latest)** — geen installatie nodig.
+
 ## ✨ Functies
 
 | Functie | Omschrijving |
