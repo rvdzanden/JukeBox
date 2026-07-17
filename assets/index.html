@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Feestje Lola — Jukebox</title>
+<title>Party JukeBox!</title>
 <style>
 :root{--accent:#ff2d78;--accent2:#00e0c6;--text:#eef0f6;--dim:#9aa0b3;--panel:#101320}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:var(--text);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;overflow:hidden}
@@ -432,7 +432,7 @@
 </div>
 
 <div id="ov">
-  <h2 id="ovtitle">Feestje Lola</h2>
+  <h2 id="ovtitle">🎉 Party JukeBox! 🎉</h2>
   <p>Video links, playlist rechts (inklapbaar, toets P). Via ⚙ stel je de grote titel, scrolltekst en ondertiteling in. Klik start en alles loopt vanzelf door.</p>
   <button id="startbtn">▶  Start het feest</button>
 </div>
@@ -831,9 +831,12 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'Lola',cat:false,catSize:100,catStage:false,fotoShow:false,stageGifSize:72,requests:false,guestMsg:false,qrShow:false,fade:false,fadeSec:3};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,stageGifSize:72,requests:false,guestMsg:false,qrShow:false,fade:false,fadeSec:3};
 var CFG={};
-function loadCfg(){try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}}
+function loadCfg(){
+  try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}
+  if(!CFG._v2){if(CFG.partyName==='Lola')CFG.partyName='';CFG._v2=true;saveCfg();}
+}
 function saveCfg(){try{localStorage.setItem('lola_cfg',JSON.stringify(CFG));}catch(e){}}
 var FUNNY=[
  '🎉 FEESTJE!!! 🎉','💃 Proficiat {naam}! 🕺','🪩 Dansen alsof niemand kijkt! 🪩',
@@ -972,8 +975,8 @@ function closeCfg(){document.getElementById('cfg').classList.remove('open');}
 function fillName(t){var n=(CFG.partyName||'').trim();return String(t).replace(/\{naam\}/g,n||'allemaal');}
 function applyTitle(){
   var n=(CFG.partyName||'').trim();
-  var full=n?('Feestje '+n):'Party Jukebox';
-  document.title=full+' — Jukebox';
+  var full=n?('Feestje '+n):'🎉 Party JukeBox! 🎉';
+  document.title=n?(full+' — JukeBox'):'Party JukeBox!';
   var h=document.getElementById('ovtitle');if(h)h.textContent=full;
 }
 function esc(s){return (s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
