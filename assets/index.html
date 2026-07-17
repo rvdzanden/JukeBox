@@ -90,6 +90,13 @@
 @keyframes kenburns{from{transform:scale(1) rotate(-0.4deg)}to{transform:scale(1.07) rotate(0.4deg)}}
 #cat svg{overflow:visible}
 #cat g{transform-box:fill-box}
+/* QR + gastberichten */
+#qrbox{position:absolute;left:18px;top:74px;z-index:28;background:#fff;border-radius:14px;padding:10px 10px 6px;text-align:center;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#qrbox .qrtxt{font-size:11px;color:#1a1a1a;margin-top:5px;font-weight:700}
+#gmsgcard{position:absolute;left:50%;bottom:17%;transform:translateX(-50%) scale(.92);z-index:32;background:rgba(10,12,20,.93);border:2px solid var(--accent);border-radius:22px;padding:24px 34px;max-width:74vw;text-align:center;opacity:0;transition:opacity .5s,transform .5s;pointer-events:none}
+#gmsgcard.show{opacity:1;transform:translateX(-50%) scale(1)}
+#gmsgtxt{font-size:clamp(22px,3.4vw,42px);font-weight:800;line-height:1.25}
+#gmsgfrom{margin-top:10px;color:var(--accent2);font-weight:700;font-size:clamp(14px,1.8vw,20px)}
 /* start overlay */
 #ov{position:fixed;inset:0;background:rgba(4,5,9,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:60;text-align:center;padding:22px}
 #ov h2{font-size:34px;margin:0 0 8px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -244,6 +251,8 @@
       <button class="iconbtn" id="btnCfg" title="Instellingen">⚙</button>
       <button class="iconbtn" id="btnFull" title="Volledig scherm (F)">⛶</button>
     </div>
+    <div id="qrbox"><div id="qrimg"></div><div class="qrtxt">📱 Scan: verzoekje<br>of berichtje!</div></div>
+    <div id="gmsgcard"><div id="gmsgtxt"></div><div id="gmsgfrom"></div></div>
     <button id="handle" title="Playlist tonen/verbergen (P)">▶</button>
     <div id="bar">
       <div id="nowart">♪</div>
@@ -363,6 +372,18 @@
       <div class="lbl"><b>🎤 Verzoeknummers door gasten</b>
         <label class="sw"><input type="checkbox" id="sReq"><i></i></label></div>
       <div class="desc">Gasten op je wifi kunnen nummers insturen via de verzoekpagina (adres staat in het opstartvenster en hieronder).</div>
+    </div>
+
+    <div class="set">
+      <div class="lbl"><b>💬 Berichtjes door gasten</b>
+        <label class="sw"><input type="checkbox" id="sGmsg"><i></i></label></div>
+      <div class="desc">Gasten kunnen via dezelfde pagina een berichtje sturen dat groot op het scherm verschijnt.</div>
+    </div>
+
+    <div class="set">
+      <div class="lbl"><b>🔳 QR-code op het scherm</b>
+        <label class="sw"><input type="checkbox" id="sQr"><i></i></label></div>
+      <div class="desc">Toont linksboven een QR-code die naar de gastenpagina linkt — scannen en insturen maar.</div>
     </div>
 
     <div class="set">
@@ -802,7 +823,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'Lola',cat:false,catSize:100,catStage:false,fotoShow:false,stageGifSize:72,requests:false};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'Lola',cat:false,catSize:100,catStage:false,fotoShow:false,stageGifSize:72,requests:false,guestMsg:false,qrShow:false};
 var CFG={};
 function loadCfg(){try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}}
 function saveCfg(){try{localStorage.setItem('lola_cfg',JSON.stringify(CFG));}catch(e){}}
@@ -916,6 +937,10 @@ function bindCfgUI(){
   f('sToast').onchange=function(){CFG.toasts=this.checked;saveCfg();};
   f('sReq').checked=CFG.requests;
   f('sReq').onchange=function(){CFG.requests=this.checked;saveCfg();toast(CFG.requests?'Verzoeknummers aan 🎤':'Verzoeknummers uit');};
+  f('sGmsg').checked=CFG.guestMsg;
+  f('sGmsg').onchange=function(){CFG.guestMsg=this.checked;saveCfg();toast(CFG.guestMsg?'Berichtjes aan 💬':'Berichtjes uit');};
+  f('sQr').checked=CFG.qrShow;
+  f('sQr').onchange=function(){CFG.qrShow=this.checked;saveCfg();updateQr();};
   f('sHue').checked=CFG.hueOn; f('sHueIp').value=CFG.hueIp;
   f('sHueMode').value=CFG.hueMode; f('sHueTempo').value=String(CFG.hueTempo);
   f('sHueBri').value=CFG.hueBri; f('sHueFlash').checked=CFG.hueFlash;
@@ -1208,6 +1233,27 @@ function sendState(){
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({type:'state',id:t.id,title:t.title||'',artist:t.artist||''})}).catch(function(){});
 }
+var gmsgQ=[],gmsgBusy=false;
+function queueGmsg(name,msg){gmsgQ.push({name:name,msg:msg});if(!gmsgBusy)nextGmsg();}
+function nextGmsg(){
+  var it=gmsgQ.shift();
+  if(!it){gmsgBusy=false;return}
+  gmsgBusy=true;
+  document.getElementById('gmsgtxt').textContent='💬 '+it.msg;
+  document.getElementById('gmsgfrom').textContent=it.name?('— '+it.name):'';
+  var c=document.getElementById('gmsgcard');c.classList.add('show');
+  setTimeout(function(){c.classList.remove('show');setTimeout(nextGmsg,700);},12000);
+}
+var LANIP=null,LANPORT=null,qrBuilt=false;
+function updateQr(){
+  var b=document.getElementById('qrbox');
+  if(!CFG.qrShow||!LANIP||typeof QRCode==='undefined'){b.style.display='none';return}
+  if(!qrBuilt){
+    new QRCode(document.getElementById('qrimg'),{text:'http://'+LANIP+':'+LANPORT+'/verzoek.html',width:118,height:118,correctLevel:QRCode.CorrectLevel.M});
+    qrBuilt=true;
+  }
+  b.style.display='block';
+}
 function startBus(){
   try{
     var es=new EventSource('events');
@@ -1220,12 +1266,18 @@ function startBus(){
       else if(m.action==='shuffle')doShuffle();
       else if(m.action==='playid'){var i=-1;for(var k=0;k<TRACKS.length;k++)if(String(TRACKS[k].id)===String(m.id)){i=k;break;}if(i>-1)jumpTo(i);}
       else if(m.action==='reload')reloadTracks();
-      else if(m.action==='cfg'){CFG[m.key]=m.value;saveCfg();applyTitle();applyCfg();hueStart();funStart();}
+      else if(m.action==='cfg'){CFG[m.key]=m.value;saveCfg();applyTitle();applyCfg();hueStart();funStart();updateQr();}
     };
     es.addEventListener('message',function(){});
     var origHandler=es.onmessage;
     es.onmessage=function(ev){
       var m;try{m=JSON.parse(ev.data)}catch(e){return}
+      if(m.type==='gmsg'){
+        var okM=!!CFG.guestMsg;
+        if(okM)queueGmsg(String(m.name||'').slice(0,40),String(m.msg||'').slice(0,200));
+        fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'reqresult',reqId:m.reqId,ok:okM})}).catch(function(){});
+        return;
+      }
       if(m.type==='request'&&m.track){
         var ok=!!CFG.requests;
         if(ok){
@@ -1246,6 +1298,7 @@ function startBus(){
 loadCfg();applyTitle();applyCfg();bindCfgUI();showControls();loadPlayed();hueStart();funStart();initAudio();loadVids();loadFotos();if(!GIFS.length)funLoadGifs();requestAnimationFrame(catLoop);startBus();
 fetch('myip').then(function(r){return r.json()}).then(function(j){
   if(j&&j.ips&&j.ips.length){
+    LANIP=j.ips[0];LANPORT=j.port;updateQr();
     var el=document.createElement('div');el.className='hint';
     el.style.cssText='margin-top:10px;color:var(--dim);font-size:12px';
     el.innerHTML='📱 Bediening: http://'+j.ips[0]+':'+j.port+'/remote.html<br>🎤 Verzoekpagina gasten: http://'+j.ips[0]+':'+j.port+'/verzoek.html';
@@ -1254,4 +1307,5 @@ fetch('myip').then(function(r){return r.json()}).then(function(j){
 }).catch(function(){});
 load();
 var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+var qs=document.createElement('script');qs.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';qs.onload=function(){updateQr();};document.head.appendChild(qs);
 </script></body></html>

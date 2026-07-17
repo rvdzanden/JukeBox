@@ -14,6 +14,11 @@ p{color:var(--dim);line-height:1.5;font-size:14.5px}
 #go:disabled{opacity:.5}
 #res{margin-top:16px;font-size:16px;font-weight:700;min-height:24px}
 #res.ok{color:var(--accent2)}#res.nee{color:#ff8080}
+hr{border:0;border-top:1px solid #2a2e3f;margin:28px 0 20px}
+h2{font-size:20px;margin:0 0 4px}
+#mtxt{width:100%;padding:13px;border-radius:14px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:16px;margin:10px 0;min-height:70px;resize:vertical;font-family:inherit}
+#mnaam{width:100%;padding:12px;border-radius:14px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:15px}
+#mgo{width:100%;padding:15px;border-radius:14px;background:var(--accent2);border:0;color:#08312b;font-size:17px;font-weight:800;cursor:pointer;margin-top:2px}
 .emoji{font-size:52px}
 </style></head><body>
 <div id="wrap">
@@ -23,6 +28,12 @@ p{color:var(--dim);line-height:1.5;font-size:14.5px}
   <input id="in" placeholder="bijv. Queen - Don't Stop Me Now">
   <button id="go">🚀 Insturen</button>
   <div id="res"></div>
+  <hr>
+  <h2>💬 Berichtje op het scherm</h2>
+  <p>Zet een groet, felicitatie of gekke boodschap groot op de beamer!</p>
+  <input id="mnaam" placeholder="Je naam (mag leeg blijven)" maxlength="40">
+  <textarea id="mtxt" placeholder="Typ je berichtje… (max 200 tekens)" maxlength="200"></textarea>
+  <button id="mgo">💌 Verstuur berichtje</button>
 </div>
 <script>
 var pend={};
@@ -31,7 +42,7 @@ function parseSp(sv){var m=sv.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track
 function res(msg,ok){var e=document.getElementById('res');e.textContent=msg;e.className=ok?'ok':'nee';}
 function send(track){
   var reqId=String(Date.now())+Math.random();
-  pend[reqId]=track.title;
+  pend[reqId]={kind:'song',title:track.title};
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({type:'request',reqId:reqId,track:track})}).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
   setTimeout(function(){if(pend[reqId]){res('Geen reactie van de jukebox…',false);delete pend[reqId];}},8000);
@@ -54,12 +65,27 @@ document.getElementById('go').onclick=function(){
   document.getElementById('in').value='';
 };
 document.getElementById('in').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('go').click();});
+document.getElementById('mgo').onclick=function(){
+  var msg=document.getElementById('mtxt').value.trim();
+  if(!msg)return;
+  var name=document.getElementById('mnaam').value.trim();
+  var reqId=String(Date.now())+Math.random();
+  pend[reqId]={kind:'msg'};
+  res('Versturen…',true);
+  document.getElementById('mgo').disabled=true;
+  setTimeout(function(){document.getElementById('mgo').disabled=false;},2500);
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type:'gmsg',reqId:reqId,name:name,msg:msg})}).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
+  document.getElementById('mtxt').value='';
+  setTimeout(function(){if(pend[reqId]){res('Geen reactie van de jukebox…',false);delete pend[reqId];}},8000);
+};
 var es=new EventSource('events');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
   if(m.type==='reqresult'&&pend[m.reqId]){
-    res(m.ok?('"'+pend[m.reqId]+'" staat in de lijst! 🎉'):'Verzoeknummers staan momenteel uit 😢',m.ok);
-    delete pend[m.reqId];
+    var p=pend[m.reqId];delete pend[m.reqId];
+    if(p.kind==='msg')res(m.ok?'Je bericht verschijnt zo op het scherm! 💬':'Berichtjes staan momenteel uit 😢',m.ok);
+    else res(m.ok?('"'+p.title+'" staat in de lijst! 🎉'):'Verzoeknummers staan momenteel uit 😢',m.ok);
   }
 };
 </script></body></html>

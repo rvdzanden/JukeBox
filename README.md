@@ -16,6 +16,8 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 📜 Playlist-beheer | Toevoegen (link of "Artiest - Titel"), verwijderen, zoeken, shuffle, m3u8 import/export |
 | 🖥️ Front-end / back-end | Speler op de beamer, live bediening op telefoon of tablet |
 | 🎤 Verzoeknummers | Aparte gastenpagina waarmee bezoekers nummers kunnen insturen (aan/uit te zetten) |
+| 💬 Gastberichten | Gasten sturen een berichtje dat groot op het scherm verschijnt |
+| 🔳 QR-code in beeld | Scanbare QR op de speler die direct naar de gastenpagina linkt |
 | 🐱 Dansende kat | Visualizer die op de beat danst (echte audio-analyse bij mp3's) |
 | 😜 Funny mode | Zwevende emoji's/GIF's en wisselende feestteksten door het beeld |
 | 📸 Fotoshow | Toont eigen foto's tijdens mp3/Spotify-nummers |
@@ -81,6 +83,10 @@ http://<jouw-pc-ip>:8765/verzoek.html
 
 Gasten kunnen alleen nummers insturen — niet skippen of verwijderen. Ingezonden nummers komen achteraan de playlist; op de beamer verschijnt een melding.
 
+Op dezelfde pagina kunnen gasten ook een **berichtje** achterlaten (met optionele naam) dat groot op de beamer verschijnt — zet daarvoor **"💬 Berichtjes door gasten"** aan. Meerdere berichtjes worden na elkaar getoond (12 s per stuk).
+
+Handig: zet **"🔳 QR-code op het scherm"** aan; de speler toont dan linksboven een scanbare QR-code die rechtstreeks naar de gastenpagina leidt — geen adres overtypen nodig.
+
 ### Instellingen (⚙)
 
 | Instelling | Omschrijving |
@@ -94,6 +100,8 @@ Gasten kunnen alleen nummers insturen — niet skippen of verwijderen. Ingezonde
 | Formaat gif-visual | Grootte van de GIF's in de stage-visual |
 | Ondertiteling (CC) | Standaard uit; aan = YouTube bepaalt |
 | 🎤 Verzoeknummers | Gastenpagina aan/uit |
+| 💬 Berichtjes door gasten | Gastberichten op het scherm aan/uit |
+| 🔳 QR-code op het scherm | Scanbare link naar de gastenpagina |
 | 💡 Philips Hue | Bridge zoeken/koppelen, lampen kiezen, effect (cyclus/pulserend/rustig), tempo, helderheid, flits |
 | Alle video's vooraf opzoeken | Zoekt alle ontbrekende video-ID's in één keer op |
 | Reset afgespeeld | Wist de doorgestreepte markeringen |
