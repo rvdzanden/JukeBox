@@ -1,0 +1,146 @@
+# 🎉 JukeBox — Party Video Jukebox
+
+Een stand-alone party-jukebox voor Windows die YouTube-videoclips, eigen mp3's en Spotify-nummers volautomatisch achter elkaar afspeelt — met visuals, een dansende kat, Philips Hue-lichtshow, bediening via je telefoon en een verzoeknummerpagina voor gasten.
+
+Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de bank, en laat je gasten zelf platen aanvragen.
+
+## ✨ Functies
+
+| Functie | Omschrijving |
+|---|---|
+| 🎬 YouTube-jukebox | Speelt per nummer automatisch de best passende YouTube-clip en schakelt zelf door |
+| 🎵 Eigen mp3's | Speelt lokale muziekbestanden af met feest-visuals in beeld |
+| 🟢 Spotify | Speelt Spotify-tracks via de officiële embed-speler |
+| 📜 Playlist-beheer | Toevoegen (link of "Artiest - Titel"), verwijderen, zoeken, shuffle, m3u8 import/export |
+| 🖥️ Front-end / back-end | Speler op de beamer, live bediening op telefoon of tablet |
+| 🎤 Verzoeknummers | Aparte gastenpagina waarmee bezoekers nummers kunnen insturen (aan/uit te zetten) |
+| 🐱 Dansende kat | Visualizer die op de beat danst (echte audio-analyse bij mp3's) |
+| 😜 Funny mode | Zwevende emoji's/GIF's en wisselende feestteksten door het beeld |
+| 📸 Fotoshow | Toont eigen foto's tijdens mp3/Spotify-nummers |
+| 💡 Philips Hue | Lampen kleuren mee per nummer, met flits bij nummerwissel |
+| ⚙️ Alles instelbaar | Titel-banner, scrolltekst, feestnaam, formaten, ondertiteling en meer |
+
+## 🚀 Snel starten
+
+1. Download `Jukebox.exe` en zet hem in een (lege) map.
+2. Dubbelklik. Bij de eerste start maakt het programma zelf aan:
+   - `tracks.json` — de playlist (jouw "database")
+   - mappen `gifs/`, `muziek/`, `videos/`, `fotos/` — elk met een LEES MIJ-uitleg
+   - `index.html`, `remote.html`, `verzoek.html` — de drie pagina's
+3. Chrome opent automatisch met de speler. Klik **▶ Start het feest**.
+4. Laat het zwarte consolevenster open staan — dat is de server. Sluiten = jukebox stopt.
+
+> **Windows SmartScreen**: bij de eerste start mogelijk een blauwe waarschuwing (onbekende uitgever). Kies "Meer informatie" → "Toch uitvoeren".
+> **Firewall**: sta toegang toe voor **privénetwerken**, anders werkt de telefoonbediening niet.
+
+## 📖 Handleiding
+
+### De speler (beamer/tv)
+
+Open `http://localhost:8765` (gebeurt automatisch). Sneltoetsen:
+
+| Toets | Actie |
+|---|---|
+| `Spatie` | Pauze / afspelen |
+| `→` / `←` | Volgende / vorige nummer |
+| `P` | Playlist tonen/verbergen |
+| `F` | Volledig scherm |
+
+De playlist staat rechts en is inklapbaar via het handvat op de rand. Afgespeelde nummers worden doorgestreept (alleen wat écht gespeeld is), het huidige nummer is gemarkeerd. Gele nummers = video-ID nog niet opgezocht; dat gebeurt automatisch bij afspelen, of in één keer via ⚙ → "Alle video's vooraf opzoeken".
+
+### Nummers toevoegen
+
+In het invoerveld van de playlist (of via de bediening):
+
+- **YouTube-link** plakken → titel wordt automatisch opgehaald
+- **Spotify-tracklink** plakken → wordt via de Spotify-speler afgespeeld
+- **"Artiest - Titel"** typen → de beste YouTube-clip wordt bij afspelen gezocht
+- **🎵 MP3's-knop** → leest alle bestanden uit de map `muziek/` in
+- **⤒ Import** → leest een m3u/m3u8-bestand in (ook met YouTube/Spotify-links)
+- **⤓ Export** → slaat de playlist op als m3u8
+
+### Bediening op afstand (back-end)
+
+Open op je telefoon (zelfde wifi) het adres uit het consolevenster:
+
+```
+http://<jouw-pc-ip>:8765/remote.html
+```
+
+Je ziet live wat er speelt, kunt skippen, pauzeren, shufflen, nummers toevoegen/verwijderen/zoeken, direct een nummer starten (tik erop) en snel Funny mode, Kat, Hue en Scrolltekst schakelen. Alles wordt direct doorgevoerd op de beamer.
+
+### Verzoeknummers voor gasten
+
+Zet in ⚙ **"🎤 Verzoeknummers door gasten"** aan en deel dit adres (bijv. als QR-code):
+
+```
+http://<jouw-pc-ip>:8765/verzoek.html
+```
+
+Gasten kunnen alleen nummers insturen — niet skippen of verwijderen. Ingezonden nummers komen achteraan de playlist; op de beamer verschijnt een melding.
+
+### Instellingen (⚙)
+
+| Instelling | Omschrijving |
+|---|---|
+| Feestnaam | Naam van het feestvarken; werkt door in titel, teksten en export. `{naam}` is bruikbaar als invoegveld in de scrolltekst |
+| Titel groot in beeld | Artiest + titel groot bij elk nummer, met instelbare duur en autofade |
+| Scrolltekst | Doorlopende feesttekst bovenin, eigen tekst en snelheid |
+| 😜 Funny mode | Wisselende feestteksten + zwevende emoji's en GIF's (formaat en GIF-aandeel instelbaar) |
+| 🐱 Dansende kat | Kat-visualizer; danst op de echte beat bij mp3's. Gebruikt een katten-GIF uit `gifs/` (bestandsnaam met "cat"), anders de ingebouwde getekende kat |
+| Kat volledig scherm / 📸 Fotoshow | Visuals tijdens mp3/Spotify; wisselen elke 20 s willekeurig |
+| Formaat gif-visual | Grootte van de GIF's in de stage-visual |
+| Ondertiteling (CC) | Standaard uit; aan = YouTube bepaalt |
+| 🎤 Verzoeknummers | Gastenpagina aan/uit |
+| 💡 Philips Hue | Bridge zoeken/koppelen, lampen kiezen, effect (cyclus/pulserend/rustig), tempo, helderheid, flits |
+| Alle video's vooraf opzoeken | Zoekt alle ontbrekende video-ID's in één keer op |
+| Reset afgespeeld | Wist de doorgestreepte markeringen |
+
+### De mappen
+
+| Map | Doel |
+|---|---|
+| `muziek/` | Eigen audiobestanden (mp3/m4a/ogg/flac). "Artiest - Titel.mp3" wordt herkend |
+| `gifs/` | Feest-GIF's voor funny mode en visuals. GIF's met "cat" in de naam doen mee als dansende kat |
+| `videos/` | Korte filmpjes (mp4/webm); spelen als achtergrond (zonder geluid) bij mp3/Spotify |
+| `fotos/` | Foto's voor de fotoshow |
+
+Bestanden toevoegen kan gewoon terwijl de jukebox draait.
+
+## ⚠️ Goed om te weten
+
+- **Internet vereist** voor YouTube en Spotify; eigen mp3's en visuals werken lokaal.
+- **Spotify**: volledige nummers vereisen dat je in de browser bent ingelogd met Spotify **Premium**; anders speelt een preview van 30 seconden.
+- **Reclame**: de ingesloten YouTube-speler toont weinig advertenties; een adblocker in Chrome werkt ook op de jukebox (check dat hij aanstaat voor localhost). YouTube Premium is de enige 100%-garantie.
+- **Beveiliging**: de server luistert op je lokale netwerk zodat telefoons kunnen verbinden. Iedereen op je wifi kan de bediening openen — op een feestje vaak juist gezellig, maar wees je ervan bewust.
+- De playlist staat in `tracks.json` (gewone JSON) — handmatig te bewerken als de jukebox uit staat.
+
+## 🔧 Zelf bouwen
+
+Vereist [Go](https://go.dev) 1.21+:
+
+```bash
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o Jukebox.exe main.go
+```
+
+De drie HTML-pagina's in `assets/` worden in de .exe ge-embed en bij de eerste start uitgepakt (bestaande bestanden worden nooit overschreven — een los `index.html` naast de .exe heeft dus voorrang, handig voor eigen aanpassingen).
+
+## 🏗️ Architectuur
+
+```
+Jukebox.exe (Go)
+├── Webserver op poort 8765 (0.0.0.0)
+│   ├── index.html    → speler (front-end, beamer)
+│   ├── remote.html   → bediening (back-end, telefoon)
+│   └── verzoek.html  → gastenpagina
+├── /resolve   → zoekt YouTube video-ID's
+├── /oembed, /spoembed → titels ophalen
+├── /save      → playlist opslaan (tracks.json)
+├── /giflist, /mp3list, /vidlist, /fotolist → mappen uitlezen
+├── /hue, /huediscover → Philips Hue proxy (alleen lokale IP's)
+└── /events, /cmd → live berichtenbus (SSE) tussen speler en bediening
+```
+
+---
+
+*Gebouwd met hulp van Claude (Anthropic) — veel feestplezier! 🥳*

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Jukebox Bediening</title>
+<style>
+:root{--accent:#ff2d78;--accent2:#00e0c6;--text:#eef0f6;--dim:#9aa0b3;--panel:#14161f;--bg:#0c0d12}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;height:100%}
+#wrap{max-width:560px;margin:0 auto;padding:14px;display:flex;flex-direction:column;height:100vh}
+#now{background:linear-gradient(135deg,rgba(255,45,120,.25),rgba(0,224,198,.15));border:1px solid #2a2e3f;border-radius:16px;padding:14px 16px;margin-bottom:12px}
+#now .lbl{font-size:11px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+#nowt{font-size:19px;font-weight:800;margin-top:3px}
+#nowa{font-size:13px;color:var(--accent2)}
+#ctrl{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.b{background:var(--panel);color:var(--text);border:1px solid #2a2e3f;border-radius:14px;padding:16px 0;font-size:20px;font-weight:700;cursor:pointer;text-align:center}
+.b:active{background:#232636}
+.b.main{background:var(--accent);border-color:var(--accent)}
+#addrow{display:flex;gap:8px;margin-bottom:10px}
+#addin{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:15px}
+#addbtn{padding:0 18px;font-size:22px}
+#zoek{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:14px;margin-bottom:8px}
+#stat{font-size:12px;color:var(--accent2);min-height:16px;margin-bottom:4px}
+#list{flex:1;overflow-y:auto;border-radius:12px}
+.trk{display:flex;align-items:center;gap:10px;padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
+.trk .tt{flex:1;min-width:0}
+.trk .t{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .a{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk.cur{background:linear-gradient(90deg,rgba(255,45,120,.25),transparent);border-radius:10px}
+.trk.cur .t{color:#fff;font-weight:800}
+.trk .del{border:0;background:transparent;color:var(--dim);font-size:18px;padding:6px 10px;cursor:pointer}
+#togs{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
+.tog{flex:1;min-width:90px;background:var(--panel);border:1px solid #2a2e3f;border-radius:12px;padding:10px 6px;font-size:12.5px;text-align:center;cursor:pointer;color:var(--dim)}
+.tog.on{border-color:var(--accent);color:#fff;background:rgba(255,45,120,.15)}
+</style></head><body>
+<div id="wrap">
+  <div id="now"><div class="lbl">Nu op de beamer</div><div id="nowt">—</div><div id="nowa"></div></div>
+  <div id="ctrl">
+    <button class="b" id="bPrev">⏮</button>
+    <button class="b main" id="bToggle">⏯</button>
+    <button class="b" id="bNext">⏭</button>
+    <button class="b" id="bShuf">🔀</button>
+  </div>
+  <div id="addrow">
+    <input id="addin" placeholder="YouTube/Spotify-link of 'Artiest - Titel'">
+    <button class="b" id="addbtn">+</button>
+  </div>
+  <div id="stat"></div>
+  <input id="zoek" placeholder="Zoek in playlist…">
+  <div id="list"></div>
+  <div id="togs">
+    <div class="tog" data-key="fun" id="tFun">😜 Funny</div>
+    <div class="tog" data-key="cat" id="tCat">🐱 Kat</div>
+    <div class="tog" data-key="hueOn" id="tHue">💡 Hue</div>
+    <div class="tog" data-key="marq" id="tMarq">📜 Scrolltekst</div>
+  </div>
+</div>
+<script>
+var TRACKS=[],curId=null,togState={};
+function esc(s){return (s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
+function cmd(action,extra){
+  var b={type:'cmd',action:action};if(extra)for(var k in extra)b[k]=extra[k];
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).catch(function(){});
+}
+function load(){
+  fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){TRACKS=d;render();});
+}
+function render(){
+  var q=(document.getElementById('zoek').value||'').toLowerCase();
+  var l=document.getElementById('list');l.innerHTML='';
+  TRACKS.forEach(function(t){
+    if(q&&((t.title+' '+(t.artist||'')).toLowerCase().indexOf(q)===-1))return;
+    var type=t.type||'yt';var ic=type==='mp3'?'🎵 ':(type==='spotify'?'🟢 ':'');
+    var r=document.createElement('div');r.className='trk'+(String(t.id)===String(curId)?' cur':'');
+    r.innerHTML='<div class="tt"><div class="t">'+esc(t.title)+'</div><div class="a">'+ic+esc(t.artist||'')+'</div></div><button class="del">✕</button>';
+    r.querySelector('.tt').onclick=function(){cmd('playid',{id:t.id});};
+    r.querySelector('.del').onclick=function(e){e.stopPropagation();removeTrack(t.id);};
+    l.appendChild(r);
+  });
+}
+function saveAndReload(newTracks,msg){
+  fetch('save',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(newTracks)})
+   .then(function(){TRACKS=newTracks;render();cmd('reload');stat(msg);});
+}
+function stat(m){var e=document.getElementById('stat');e.textContent=m;clearTimeout(e._t);e._t=setTimeout(function(){e.textContent=''},3500);}
+function parseYt(sv){var m=sv.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);return m?m[1]:null;}
+function parseSp(sv){var m=sv.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]{22})/)||sv.match(/spotify:track:([A-Za-z0-9]{22})/);return m?m[1]:null;}
+function addTrack(){
+  var v=document.getElementById('addin').value.trim();if(!v)return;
+  document.getElementById('addin').value='';
+  fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(fresh){
+    var sp=parseSp(v),yt=parseYt(v);
+    if(sp){
+      fetch('spoembed?id='+sp).then(function(r){return r.json()}).then(function(j){
+        fresh.push({id:Date.now(),type:'spotify',spotifyId:sp,artist:'',title:(j&&j.title)||('Spotify '+sp)});
+        saveAndReload(fresh,'Toegevoegd ✔');
+      });
+    } else if(yt){
+      fetch('oembed?id='+yt).then(function(r){return r.json()}).then(function(j){
+        fresh.push({id:Date.now(),artist:(j&&j.author)||'',title:(j&&j.title)||('YouTube '+yt),videoId:yt});
+        saveAndReload(fresh,'Toegevoegd ✔');
+      });
+    } else {
+      var artist='',title=v;
+      if(v.indexOf(' - ')>-1){var pp=v.split(' - ');artist=pp.shift().trim();title=pp.join(' - ').trim();}
+      fresh.push({id:Date.now(),artist:artist,title:title,videoId:null});
+      saveAndReload(fresh,'Toegevoegd ✔ (video wordt gezocht bij afspelen)');
+    }
+  });
+}
+function removeTrack(id){
+  fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(fresh){
+    saveAndReload(fresh.filter(function(t){return String(t.id)!==String(id);}),'Verwijderd');
+  });
+}
+document.getElementById('bPrev').onclick=function(){cmd('prev')};
+document.getElementById('bNext').onclick=function(){cmd('next')};
+document.getElementById('bToggle').onclick=function(){cmd('toggle')};
+document.getElementById('bShuf').onclick=function(){cmd('shuffle')};
+document.getElementById('addbtn').onclick=addTrack;
+document.getElementById('addin').addEventListener('keydown',function(e){if(e.key==='Enter')addTrack();});
+document.getElementById('zoek').addEventListener('input',render);
+document.querySelectorAll('.tog').forEach(function(el){
+  el.onclick=function(){
+    var k=el.dataset.key;togState[k]=!togState[k];
+    el.classList.toggle('on',togState[k]);
+    cmd('cfg',{key:k,value:togState[k]});
+  };
+});
+var es=new EventSource('events');
+es.onmessage=function(ev){
+  var m;try{m=JSON.parse(ev.data)}catch(e){return}
+  if(m.type==='state'){
+    curId=m.id;
+    document.getElementById('nowt').textContent=m.title||'—';
+    document.getElementById('nowa').textContent=m.artist||'';
+    render();
+  }
+  if(m.type==='cmd'&&(m.action==='reload'||m.action==='reloadremote'))load();
+};
+load();
+</script></body></html>
+                                                                                                                           

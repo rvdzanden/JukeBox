@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Verzoeknummer aanvragen</title>
+<style>
+:root{--accent:#ff2d78;--accent2:#00e0c6;--text:#eef0f6;--dim:#9aa0b3;--panel:#14161f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0c0d12;color:var(--text);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100%}
+#wrap{max-width:480px;margin:0 auto;padding:26px 18px;text-align:center}
+h1{font-size:30px;margin:16px 0 4px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+p{color:var(--dim);line-height:1.5;font-size:14.5px}
+#in{width:100%;padding:15px;border-radius:14px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:16px;margin:16px 0 10px}
+#go{width:100%;padding:16px;border-radius:14px;background:var(--accent);border:0;color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+#go:disabled{opacity:.5}
+#res{margin-top:16px;font-size:16px;font-weight:700;min-height:24px}
+#res.ok{color:var(--accent2)}#res.nee{color:#ff8080}
+.emoji{font-size:52px}
+</style></head><body>
+<div id="wrap">
+  <div class="emoji">🎤🎶</div>
+  <h1>Verzoeknummer</h1>
+  <p>Zet je favoriete plaat op de beamer! Typ <b>"Artiest - Titel"</b> of plak een YouTube/Spotify-link.</p>
+  <input id="in" placeholder="bijv. Queen - Don't Stop Me Now">
+  <button id="go">🚀 Insturen</button>
+  <div id="res"></div>
+</div>
+<script>
+var pend={};
+function parseYt(sv){var m=sv.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);return m?m[1]:null;}
+function parseSp(sv){var m=sv.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]{22})/)||sv.match(/spotify:track:([A-Za-z0-9]{22})/);return m?m[1]:null;}
+function res(msg,ok){var e=document.getElementById('res');e.textContent=msg;e.className=ok?'ok':'nee';}
+function send(track){
+  var reqId=String(Date.now())+Math.random();
+  pend[reqId]=track.title;
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type:'request',reqId:reqId,track:track})}).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
+  setTimeout(function(){if(pend[reqId]){res('Geen reactie van de jukebox…',false);delete pend[reqId];}},8000);
+}
+document.getElementById('go').onclick=function(){
+  var v=document.getElementById('in').value.trim();if(!v)return;
+  document.getElementById('go').disabled=true;
+  setTimeout(function(){document.getElementById('go').disabled=false;},2500);
+  res('Versturen…',true);
+  var sp=parseSp(v),yt=parseYt(v);
+  if(sp){fetch('spoembed?id='+sp).then(function(r){return r.json()}).then(function(j){
+    send({id:Date.now(),type:'spotify',spotifyId:sp,artist:'',title:(j&&j.title)||('Spotify '+sp)});});}
+  else if(yt){fetch('oembed?id='+yt).then(function(r){return r.json()}).then(function(j){
+    send({id:Date.now(),artist:(j&&j.author)||'',title:(j&&j.title)||('YouTube '+yt),videoId:yt});});}
+  else{
+    var artist='',title=v;
+    if(v.indexOf(' - ')>-1){var pp=v.split(' - ');artist=pp.shift().trim();title=pp.join(' - ').trim();}
+    send({id:Date.now(),artist:artist,title:title,videoId:null});
+  }
+  document.getElementById('in').value='';
+};
+document.getElementById('in').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('go').click();});
+var es=new EventSource('events');
+es.onmessage=function(ev){
+  var m;try{m=JSON.parse(ev.data)}catch(e){return}
+  if(m.type==='reqresult'&&pend[m.reqId]){
+    res(m.ok?('"'+pend[m.reqId]+'" staat in de lijst! 🎉'):'Verzoeknummers staan momenteel uit 😢',m.ok);
+    delete pend[m.reqId];
+  }
+};
+</script></body></html>
