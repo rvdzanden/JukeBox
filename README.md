@@ -22,6 +22,7 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 😜 Funny mode | Zwevende emoji's/GIF's en wisselende feestteksten door het beeld |
 | 📸 Fotoshow | Toont eigen foto's tijdens mp3/Spotify-nummers |
 | 💡 Philips Hue | Lampen kleuren mee per nummer, met flits bij nummerwissel |
+| 📺 Beeld-modus + Android-app | Tweede scherm (tv/tablet) toont de visuals gedempt en volgt de pc live |
 | ⚙️ Alles instelbaar | Titel-banner, scrolltekst, feestnaam, formaten, ondertiteling en meer |
 
 ## 🚀 Snel starten
@@ -87,6 +88,18 @@ Op dezelfde pagina kunnen gasten ook een **berichtje** achterlaten (met optionel
 
 Handig: zet **"🔳 QR-code op het scherm"** aan; de speler toont dan linksboven een scanbare QR-code die rechtstreeks naar de gastenpagina leidt — geen adres overtypen nodig.
 
+### Tweede scherm: beeld-modus en Android-app
+
+Wil je de visuals óók op een tv of tablet, terwijl het **geluid gewoon op de pc blijft**? Open daar dan de beeld-modus:
+
+```
+http://<jouw-pc-ip>:8765/display
+```
+
+Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberichten en banners — maar stuurt zelf niets aan. Werkt in elke browser (smart-tv, tablet) én via de meegeleverde **PartyJukeBox.apk** voor Android/Android TV: installeren, serveradres invullen (bijv. `192.168.1.10`), klaar. In de app werken de mediaknoppen van de afstandsbediening (⏯ ⏮ ⏭) om de pc-speler te sturen, en met de menu-toets wijzig je het adres. Vul je als adres `<ip>:8765/remote.html` in, dan is de app juist de bediening.
+
+> APK installeren vereist eenmalig "onbekende bronnen" toestaan; Spotify speelt in de app niet af (YouTube en mp3-visuals wel).
+
 ### Instellingen (⚙)
 
 | Instelling | Omschrijving |
@@ -135,6 +148,8 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o Jukebox.exe
 ```
 
 De drie HTML-pagina's in `assets/` worden in de .exe ge-embed en bij de eerste start uitgepakt (bestaande bestanden worden nooit overschreven — een los `index.html` naast de .exe heeft dus voorrang, handig voor eigen aanpassingen).
+
+De Android-app (map `android/`) is een kale WebView-wrapper; te bouwen met de Android build-tools (aapt2 → javac → d8 → zipalign → apksigner), zonder Gradle.
 
 ## 🏗️ Architectuur
 

@@ -265,6 +265,16 @@ func main() {
 		jsonOut(w, map[string]interface{}{"ok": true})
 	})
 	serverPort := new(int)
+	mux.HandleFunc("/display", func(w http.ResponseWriter, r *http.Request) {
+		b, err := os.ReadFile(filepath.Join(root, "index.html"))
+		if err != nil {
+			http.Error(w, "index.html ontbreekt", 500)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(b)
+	})
 	mux.HandleFunc("/myip", func(w http.ResponseWriter, r *http.Request) {
 		ips := []string{}
 		if addrs, err := net.InterfaceAddrs(); err == nil {
@@ -358,6 +368,7 @@ func main() {
 			if ipn, ok := a.(*net.IPNet); ok && !ipn.IP.IsLoopback() && ipn.IP.To4() != nil {
 				fmt.Printf("  Bediening (telefoon/tablet): http://%s:%d/remote.html\n", ipn.IP.String(), port)
 				fmt.Printf("  Verzoeknummers (gasten):     http://%s:%d/verzoek.html\n", ipn.IP.String(), port)
+				fmt.Printf("  Beeld-only (tv/app):         http://%s:%d/display\n", ipn.IP.String(), port)
 			}
 		}
 	}
