@@ -13,7 +13,8 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🎬 YouTube-jukebox | Speelt per nummer automatisch de best passende YouTube-clip en schakelt zelf door |
 | 🎵 Eigen mp3's | Speelt lokale muziekbestanden af met feest-visuals in beeld |
 | 🟢 Spotify | Speelt Spotify-tracks via de officiële embed-speler |
-| 📜 Playlist-beheer | Toevoegen (link of "Artiest - Titel"), verwijderen, zoeken, shuffle, m3u8 import/export |
+| 📜 Playlist-beheer | Toevoegen (link of "Artiest - Titel"), verwijderen, herordenen, shuffle, m3u8 import/export |
+| 🔍 Dubbel zoeken | Zoekt tegelijk op YouTube en Spotify en laat je kiezen welke versie je toevoegt |
 | 🖥️ Front-end / back-end | Speler op de beamer, live bediening op telefoon of tablet |
 | 🎤 Verzoeknummers | Aparte gastenpagina waarmee bezoekers nummers kunnen insturen (aan/uit te zetten) |
 | 💬 Gastberichten | Gasten sturen een berichtje dat groot op het scherm verschijnt |
@@ -57,6 +58,7 @@ De playlist staat rechts en is inklapbaar via het handvat op de rand. Afgespeeld
 
 In het invoerveld van de playlist (of via de bediening):
 
+- **🔍 Zoeken** → typ een zoekterm en druk op Enter of 🔍: je krijgt de top-resultaten van YouTube én Spotify en kiest zelf welke versie je toevoegt. (Spotify-zoeken vereist een gratis API-sleutel — zie `spotify-api.txt` naast de exe; YouTube-zoeken werkt altijd.)
 - **YouTube-link** plakken → titel wordt automatisch opgehaald
 - **Spotify-tracklink** plakken → wordt via de Spotify-speler afgespeeld
 - **"Artiest - Titel"** typen → de beste YouTube-clip wordt bij afspelen gezocht

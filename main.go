@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	_ "embed"
 	"sync"
 	"bytes"
@@ -14,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -50,6 +52,7 @@ func bootstrap() {
 	ensureFile("remote.html", embRemote)
 	ensureFile("verzoek.html", embVerzoek)
 	ensureFile("tracks.json", []byte("[]"))
+	ensureFile("spotify-api.txt", []byte("# Spotify-zoeken (optioneel): maak een gratis app op https://developer.spotify.com/dashboard\r\n# en zet hieronder je Client ID en Client Secret, gescheiden door een dubbele punt:\r\n# abc123...:def456...\r\n"))
 	ensureFile("teksten.txt", []byte("\xF0\x9F\x8E\x89 FEESTJE!!! \xF0\x9F\x8E\x89\r\n\xF0\x9F\x92\x83 Proficiat {naam}! \xF0\x9F\x95\xBA\r\n\xF0\x9F\xAA\xA9 Dansen alsof niemand kijkt! \xF0\x9F\xAA\xA9\r\n\xF0\x9F\x91\x91 {naam} is vandaag de baas! \xF0\x9F\x91\x91\r\n\xF0\x9F\x94\xA5 Deze DJ draait de pannen van het dak! \xF0\x9F\x94\xA5"))
 	ensureDir("gifs", "Leg hier feest-GIF's neer (.gif/.webp/.png). Funny mode laat ze door het beeld zweven; GIF's met 'cat' in de naam doen mee als dansende kat.")
 	ensureDir("muziek", "Leg hier je eigen mp3's (of m4a/ogg/flac). Naamgeving 'Artiest - Titel.mp3' wordt herkend. Toevoegen via de knop in de playlist.")
@@ -271,6 +274,114 @@ func main() {
 		jsonOut(w, map[string]interface{}{"ok": true})
 	})
 	serverPort := new(int)
+	ytRe := regexp.MustCompile(`(?s)"videoId":"([a-zA-Z0-9_-]{11})".{0,600}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"`)
+	mux.HandleFunc("/ytsearch", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		out := []map[string]string{}
+		if q != "" {
+			u := "https://www.youtube.com/results?search_query=" + url.QueryEscape(q) + "&hl=nl"
+			req, _ := http.NewRequest("GET", u, nil)
+			req.Header.Set("Accept-Language", "nl,en;q=0.9")
+			req.Header.Set("Cookie", "CONSENT=YES+1")
+			req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+			if resp, err := client().Do(req); err == nil {
+				body, _ := io.ReadAll(io.LimitReader(resp.Body, 3<<20))
+				resp.Body.Close()
+				seen := map[string]bool{}
+				for _, m := range ytRe.FindAllSubmatch(body, 12) {
+					id := string(m[1])
+					if seen[id] {
+						continue
+					}
+					seen[id] = true
+					title := string(m[2])
+					if t2, err := strconv.Unquote(`"` + title + `"`); err == nil {
+						title = t2
+					}
+					out = append(out, map[string]string{"videoId": id, "title": title})
+					if len(out) >= 6 {
+						break
+					}
+				}
+			}
+		}
+		jsonOut(w, out)
+	})
+	var spTokMu sync.Mutex
+	spTok := ""
+	var spTokExp time.Time
+	spCreds := func() (string, string) {
+		b, err := os.ReadFile(filepath.Join(root, "spotify-api.txt"))
+		if err != nil {
+			return "", ""
+		}
+		for _, l := range strings.Split(string(b), "\n") {
+			l = strings.TrimSpace(l)
+			if l == "" || strings.HasPrefix(l, "#") {
+				continue
+			}
+			parts := strings.SplitN(l, ":", 2)
+			if len(parts) == 2 && len(parts[0]) > 10 && len(parts[1]) > 10 {
+				return strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
+			}
+		}
+		return "", ""
+	}
+	mux.HandleFunc("/spsearch", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		id, secret := spCreds()
+		if id == "" {
+			jsonOut(w, map[string]interface{}{"nokey": true})
+			return
+		}
+		spTokMu.Lock()
+		if spTok == "" || time.Now().After(spTokExp) {
+			req, _ := http.NewRequest("POST", "https://accounts.spotify.com/api/token",
+				strings.NewReader("grant_type=client_credentials"))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(id+":"+secret)))
+			if resp, err := client().Do(req); err == nil {
+				var j struct {
+					Token string `json:"access_token"`
+					Exp   int    `json:"expires_in"`
+				}
+				json.NewDecoder(resp.Body).Decode(&j)
+				resp.Body.Close()
+				spTok = j.Token
+				spTokExp = time.Now().Add(time.Duration(j.Exp-60) * time.Second)
+			}
+		}
+		tok := spTok
+		spTokMu.Unlock()
+		out := []map[string]string{}
+		if tok != "" && q != "" {
+			req, _ := http.NewRequest("GET", "https://api.spotify.com/v1/search?type=track&limit=6&q="+url.QueryEscape(q), nil)
+			req.Header.Set("Authorization", "Bearer "+tok)
+			if resp, err := client().Do(req); err == nil {
+				var j struct {
+					Tracks struct {
+						Items []struct {
+							ID      string `json:"id"`
+							Name    string `json:"name"`
+							Artists []struct {
+								Name string `json:"name"`
+							} `json:"artists"`
+						} `json:"items"`
+					} `json:"tracks"`
+				}
+				json.NewDecoder(resp.Body).Decode(&j)
+				resp.Body.Close()
+				for _, it := range j.Tracks.Items {
+					artist := ""
+					if len(it.Artists) > 0 {
+						artist = it.Artists[0].Name
+					}
+					out = append(out, map[string]string{"id": it.ID, "artist": artist, "title": it.Name})
+				}
+			}
+		}
+		jsonOut(w, out)
+	})
 	mux.HandleFunc("/now", func(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]interface{}{"t": time.Now().UnixMilli()})
 	})

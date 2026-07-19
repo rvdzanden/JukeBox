@@ -44,9 +44,11 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
     <button class="b" id="bShuf">🔀</button>
   </div>
   <div id="addrow">
-    <input id="addin" placeholder="YouTube/Spotify-link of 'Artiest - Titel'">
+    <input id="addin" placeholder="Zoek of plak een link…">
+    <button class="b" id="srchbtn">🔍</button>
     <button class="b" id="addbtn">+</button>
   </div>
+  <div id="zres" style="display:none;background:var(--panel);border:1px solid #2a2e3f;border-radius:12px;margin-bottom:8px;max-height:45vh;overflow-y:auto"></div>
   <div id="stat"></div>
   <input id="zoek" placeholder="Zoek in playlist…">
   <div id="list"></div>
@@ -133,7 +135,56 @@ document.getElementById('bNext').onclick=function(){cmd('next')};
 document.getElementById('bToggle').onclick=function(){cmd('toggle')};
 document.getElementById('bShuf').onclick=function(){cmd('shuffle')};
 document.getElementById('addbtn').onclick=addTrack;
-document.getElementById('addin').addEventListener('keydown',function(e){if(e.key==='Enter')addTrack();});
+function doSearch(){
+  var q=document.getElementById('addin').value.trim();
+  if(!q)return;
+  if(parseYt(q)||parseSp(q)){addTrack();return;}
+  var box=document.getElementById('zres');
+  box.style.display='block';
+  box.innerHTML='<div style="padding:12px;color:var(--dim);font-size:13px">Zoeken…</div>';
+  Promise.all([
+    fetch('ytsearch?q='+encodeURIComponent(q)).then(function(r){return r.json()}).catch(function(){return []}),
+    fetch('spsearch?q='+encodeURIComponent(q)).then(function(r){return r.json()}).catch(function(){return []})
+  ]).then(function(res){
+    var yt=res[0]||[],sp=res[1]||[];
+    box.innerHTML='';
+    function head(t){var h=document.createElement('div');h.style.cssText='padding:8px 12px 4px;font-size:11px;color:var(--dim);letter-spacing:1px;text-transform:uppercase;font-weight:800';h.textContent=t;box.appendChild(h);}
+    function row(label,onadd){
+      var r=document.createElement('div');
+      r.style.cssText='display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid rgba(255,255,255,.05)';
+      var tt=document.createElement('div');tt.style.cssText='flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';tt.textContent=label;
+      var b=document.createElement('button');b.className='b';b.style.cssText='padding:6px 14px;font-size:15px';b.textContent='+';
+      b.onclick=function(){onadd();b.textContent='✔';b.disabled=true;};
+      r.appendChild(tt);r.appendChild(b);box.appendChild(r);
+    }
+    head('▶ YouTube');
+    if(!yt.length)row('Geen resultaten',function(){});
+    yt.forEach(function(v){
+      row(v.title,function(){
+        fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(fresh){
+          fresh.push({id:Date.now()+Math.random(),artist:'',title:v.title,videoId:v.videoId});
+          saveAndReload(fresh,'Toegevoegd ✔');
+        });
+      });
+    });
+    head('🟢 Spotify');
+    if(sp.nokey){row('Vereist gratis API-sleutel — zie spotify-api.txt naast de exe',function(){});}
+    else if(!sp.length)row('Geen resultaten',function(){});
+    else sp.forEach(function(t){
+      row(t.artist+' — '+t.title,function(){
+        fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(fresh){
+          fresh.push({id:Date.now()+Math.random(),type:'spotify',spotifyId:t.id,artist:t.artist,title:t.title});
+          saveAndReload(fresh,'Toegevoegd ✔');
+        });
+      });
+    });
+    var cl=document.createElement('div');cl.style.cssText='padding:10px;text-align:center;color:var(--dim);font-size:12px;cursor:pointer';cl.textContent='✕ Sluiten';
+    cl.onclick=function(){box.style.display='none';};
+    box.appendChild(cl);
+  });
+}
+document.getElementById('srchbtn').onclick=doSearch;
+document.getElementById('addin').addEventListener('keydown',function(e){if(e.key==='Enter')doSearch();});
 document.getElementById('zoek').addEventListener('input',render);
 document.querySelectorAll('.tog').forEach(function(el){
   el.onclick=function(){
