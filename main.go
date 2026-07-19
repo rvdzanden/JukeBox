@@ -50,6 +50,7 @@ func bootstrap() {
 	ensureFile("remote.html", embRemote)
 	ensureFile("verzoek.html", embVerzoek)
 	ensureFile("tracks.json", []byte("[]"))
+	ensureFile("teksten.txt", []byte("\xF0\x9F\x8E\x89 FEESTJE!!! \xF0\x9F\x8E\x89\r\n\xF0\x9F\x92\x83 Proficiat {naam}! \xF0\x9F\x95\xBA\r\n\xF0\x9F\xAA\xA9 Dansen alsof niemand kijkt! \xF0\x9F\xAA\xA9\r\n\xF0\x9F\x91\x91 {naam} is vandaag de baas! \xF0\x9F\x91\x91\r\n\xF0\x9F\x94\xA5 Deze DJ draait de pannen van het dak! \xF0\x9F\x94\xA5"))
 	ensureDir("gifs", "Leg hier feest-GIF's neer (.gif/.webp/.png). Funny mode laat ze door het beeld zweven; GIF's met 'cat' in de naam doen mee als dansende kat.")
 	ensureDir("muziek", "Leg hier je eigen mp3's (of m4a/ogg/flac). Naamgeving 'Artiest - Titel.mp3' wordt herkend. Toevoegen via de knop in de playlist.")
 	ensureDir("videos", "Leg hier korte feest-filmpjes (mp4/webm). Tijdens mp3- en Spotify-nummers speelt er willekeurig eentje (zonder geluid) als achtergrond.")
@@ -256,6 +257,11 @@ func main() {
 			http.Error(w, "bad json", 400)
 			return
 		}
+		trimmed := strings.TrimSpace(string(body))
+		if strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}") {
+			trimmed = trimmed[:len(trimmed)-1] + fmt.Sprintf(",\"st\":%d}", time.Now().UnixMilli())
+			body = []byte(trimmed)
+		}
 		if strings.Contains(string(body), "\"type\":\"state\"") {
 			muClients.Lock()
 			lastState = string(body)
@@ -265,6 +271,37 @@ func main() {
 		jsonOut(w, map[string]interface{}{"ok": true})
 	})
 	serverPort := new(int)
+	mux.HandleFunc("/now", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, map[string]interface{}{"t": time.Now().UnixMilli()})
+	})
+	mux.HandleFunc("/funnylist", func(w http.ResponseWriter, r *http.Request) {
+		out := []string{}
+		if b, err := os.ReadFile(filepath.Join(root, "teksten.txt")); err == nil {
+			for _, l := range strings.Split(string(b), "\n") {
+				l = strings.TrimSpace(strings.TrimSuffix(l, "\r"))
+				if l != "" {
+					out = append(out, l)
+				}
+			}
+		}
+		jsonOut(w, out)
+	})
+	mux.HandleFunc("/funnysave", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "POST only", 405)
+			return
+		}
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		var lines []string
+		if json.Unmarshal(body, &lines) != nil {
+			http.Error(w, "bad json", 400)
+			return
+		}
+		saveMu.Lock()
+		err := os.WriteFile(filepath.Join(root, "teksten.txt"), []byte(strings.Join(lines, "\r\n")+"\r\n"), 0644)
+		saveMu.Unlock()
+		jsonOut(w, map[string]interface{}{"ok": err == nil})
+	})
 	mux.HandleFunc("/display", func(w http.ResponseWriter, r *http.Request) {
 		b, err := os.ReadFile(filepath.Join(root, "index.html"))
 		if err != nil {

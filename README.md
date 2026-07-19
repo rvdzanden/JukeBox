@@ -84,9 +84,9 @@ http://<jouw-pc-ip>:8765/verzoek.html
 
 Gasten kunnen alleen nummers insturen — niet skippen of verwijderen. Ingezonden nummers komen achteraan de playlist; op de beamer verschijnt een melding.
 
-Op dezelfde pagina kunnen gasten ook een **berichtje** achterlaten (met optionele naam) dat groot op de beamer verschijnt — zet daarvoor **"💬 Berichtjes door gasten"** aan. Meerdere berichtjes worden na elkaar getoond (12 s per stuk).
+Op dezelfde pagina kunnen gasten ook een **berichtje** achterlaten (met optionele naam) dat als tv-stijl balk onderin de beamer verschijnt — zet daarvoor **"💬 Berichtjes door gasten"** aan. Meerdere berichtjes worden na elkaar getoond (12 s per stuk, met aflopend tijdsbalkje).
 
-Handig: zet **"🔳 QR-code op het scherm"** aan; de speler toont dan linksboven een scanbare QR-code die rechtstreeks naar de gastenpagina leidt — geen adres overtypen nodig.
+Handig: zet **"🔳 QR-code op het scherm"** aan; de speler toont dan rechtsonder een scanbare QR-code die rechtstreeks naar de gastenpagina leidt — geen adres overtypen nodig.
 
 ### Tweede scherm: beeld-modus
 
@@ -106,6 +106,7 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | Titel groot in beeld | Artiest + titel groot bij elk nummer, met instelbare duur en autofade |
 | Scrolltekst | Doorlopende feesttekst bovenin, eigen tekst en snelheid |
 | 😜 Funny mode | Wisselende feestteksten + zwevende emoji's en GIF's (formaat en GIF-aandeel instelbaar) |
+| Funny teksten | Zelf te bewerken (ook via `teksten.txt`) en uit te breiden met de 🎲 Genereer-knop |
 | 🐱 Dansende kat | Kat-visualizer; danst op de echte beat bij mp3's. Gebruikt een katten-GIF uit `gifs/` (bestandsnaam met "cat"), anders de ingebouwde getekende kat |
 | Kat volledig scherm / 📸 Fotoshow | Visuals tijdens mp3/Spotify; wisselen elke 20 s willekeurig |
 | Formaat gif-visual | Grootte van de GIF's in de stage-visual |
@@ -113,7 +114,8 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | 🔊 Fade in/uit | Zachte volume-overgang tussen nummers, instelbare duur (YouTube en mp3; Spotify niet) |
 | 🎤 Verzoeknummers | Gastenpagina aan/uit |
 | 💬 Berichtjes door gasten | Gastberichten op het scherm aan/uit |
-| 🔳 QR-code op het scherm | Scanbare link naar de gastenpagina |
+| 🔳 QR-code op het scherm | Scanbare link naar de gastenpagina (rechtsonder in beeld) |
+| 🌐 Netwerkadres | Bij meerdere netwerkadressen kies je welk adres QR en links gebruiken (eenmalige vraag bij start) |
 | 💡 Philips Hue | Bridge zoeken/koppelen, lampen kiezen, effect (cyclus/pulserend/rustig), tempo, helderheid, flits |
 | Alle video's vooraf opzoeken | Zoekt alle ontbrekende video-ID's in één keer op |
 | Reset afgespeeld | Wist de doorgestreepte markeringen |
