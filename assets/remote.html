@@ -28,6 +28,9 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
 .trk.cur{background:linear-gradient(90deg,rgba(255,45,120,.25),transparent);border-radius:10px}
 .trk.cur .t{color:#fff;font-weight:800}
 .trk .del{border:0;background:transparent;color:var(--dim);font-size:18px;padding:6px 10px;cursor:pointer}
+.trk .mvc{display:flex;flex-direction:column;gap:2px}
+.trk .mv{border:1px solid #2a2e3f;background:var(--panel);color:var(--dim);font-size:11px;padding:3px 8px;border-radius:7px;cursor:pointer}
+.trk .mv:active{color:#fff;border-color:var(--accent2)}
 #togs{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
 .tog{flex:1;min-width:90px;background:var(--panel);border:1px solid #2a2e3f;border-radius:12px;padding:10px 6px;font-size:12.5px;text-align:center;cursor:pointer;color:var(--dim)}
 .tog.on{border-color:var(--accent);color:#fff;background:rgba(255,45,120,.15)}
@@ -73,9 +76,11 @@ function render(){
     if(q&&((t.title+' '+(t.artist||'')).toLowerCase().indexOf(q)===-1))return;
     var type=t.type||'yt';var ic=type==='mp3'?'🎵 ':(type==='spotify'?'🟢 ':'');
     var r=document.createElement('div');r.className='trk'+(String(t.id)===String(curId)?' cur':'');
-    r.innerHTML='<div class="tt"><div class="t">'+esc(t.title)+'</div><div class="a">'+ic+esc(t.artist||'')+'</div></div><button class="del">✕</button>';
+    r.innerHTML='<div class="tt"><div class="t">'+esc(t.title)+'</div><div class="a">'+ic+esc(t.artist||'')+'</div></div><div class="mvc"><button class="mv up">▲</button><button class="mv dn">▼</button></div><button class="del">✕</button>';
     r.querySelector('.tt').onclick=function(){cmd('playid',{id:t.id});};
     r.querySelector('.del').onclick=function(e){e.stopPropagation();removeTrack(t.id);};
+    r.querySelector('.mv.up').onclick=function(e){e.stopPropagation();moveTrack(t.id,-1);};
+    r.querySelector('.mv.dn').onclick=function(e){e.stopPropagation();moveTrack(t.id,1);};
     l.appendChild(r);
   });
 }
@@ -107,6 +112,15 @@ function addTrack(){
       fresh.push({id:Date.now(),artist:artist,title:title,videoId:null});
       saveAndReload(fresh,'Toegevoegd ✔ (video wordt gezocht bij afspelen)');
     }
+  });
+}
+function moveTrack(id,dir){
+  fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(fresh){
+    var k=-1;for(var i=0;i<fresh.length;i++)if(String(fresh[i].id)===String(id)){k=i;break;}
+    var j=k+dir;
+    if(k<0||j<0||j>=fresh.length)return;
+    var t=fresh[k];fresh[k]=fresh[j];fresh[j]=t;
+    saveAndReload(fresh,'Verplaatst');
   });
 }
 function removeTrack(id){

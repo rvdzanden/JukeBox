@@ -56,6 +56,9 @@
 .trk .tt{min-width:0;flex:1}.trk .tt .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .trk .tt .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--dim)}
 .trk .x{flex:none;opacity:0;color:var(--dim);border:0;background:transparent;cursor:pointer;font-size:16px;padding:2px 6px}
+.trk .mv{flex:none;opacity:0;color:var(--dim);border:0;background:transparent;cursor:pointer;font-size:11px;padding:1px 3px;line-height:1.1}
+.trk:hover .mv{opacity:1}.trk .mv:hover{color:var(--accent2)}
+.trk .mvcol{display:flex;flex-direction:column;flex:none}
 .trk:hover .x{opacity:1}.trk .x:hover{color:var(--accent)}
 .trk.done{opacity:.4}.trk.done .t{text-decoration:line-through}
 .trk.current{background:linear-gradient(90deg,rgba(255,45,120,.25),transparent);box-shadow:inset 3px 0 0 var(--accent)}.trk.current .t{color:#fff;font-weight:700}
@@ -1022,10 +1025,12 @@ function buildList(){
     var type=t.type||'yt';
     var r=document.createElement('div');r.className='trk'+((type==='yt'&&!t.videoId)?' noid':'');r.dataset.i=i;
     var ic=type==='mp3'?'🎵 ':(type==='spotify'?'🟢 ':'');
-    r.innerHTML='<div class="idx">'+(i+1)+'</div><div class="tt"><div class="t">'+esc(t.title)+'</div><div class="s">'+ic+esc(t.artist||'')+'</div></div><button class="x" title="Verwijderen">✕</button>';
+    r.innerHTML='<div class="idx">'+(i+1)+'</div><div class="tt"><div class="t">'+esc(t.title)+'</div><div class="s">'+ic+esc(t.artist||'')+'</div></div><div class="mvcol"><button class="mv" title="Omhoog">▲</button><button class="mv dn" title="Omlaag">▼</button></div><button class="x" title="Verwijderen">✕</button>';
     r.querySelector('.tt').onclick=function(){jumpTo(i)};
     r.querySelector('.idx').onclick=function(){jumpTo(i)};
     r.querySelector('.x').onclick=function(e){e.stopPropagation();removeTrack(i)};
+    r.querySelector('.mv').onclick=function(e){e.stopPropagation();moveTrack(i,-1)};
+    r.querySelector('.mv.dn').onclick=function(e){e.stopPropagation();moveTrack(i,1)};
     l.appendChild(r);
   });
   document.getElementById('count').textContent=TRACKS.length;
@@ -1178,6 +1183,16 @@ function addTrack(){
     document.getElementById('addin').value='';stat.textContent='Toegevoegd (ID wordt opgezocht bij afspelen)';
   }
   setTimeout(function(){stat.textContent=''},4000);
+}
+function moveTrack(i,dir){
+  var j=i+dir;
+  if(j<0||j>=TRACKS.length)return;
+  var t=TRACKS[i];TRACKS[i]=TRACKS[j];TRACKS[j]=t;
+  if(idx===i)idx=j;else if(idx===j)idx=i;
+  if(shuffle){shuffle=false;document.getElementById('shuffle').style.color='';}
+  order=TRACKS.map(function(_,k){return k});
+  saveTracks();buildList();
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'cmd',action:'reloadremote'})}).catch(function(){});
 }
 function removeTrack(i){
   var wasCurrent=(i===idx);
