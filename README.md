@@ -22,6 +22,8 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🐱 Dansende kat | Visualizer die op de beat danst (echte audio-analyse bij mp3's) |
 | 😜 Funny mode | Zwevende emoji's/GIF's en wisselende feestteksten door het beeld |
 | 📸 Fotoshow | Toont eigen foto's tijdens mp3/Spotify-nummers |
+| 🌈 Milkdrop (Winamp) | De legendarische Winamp-visualizer (Butterchurn) met honderden presets |
+| 🧩 Visual-plugins | Eigen visuals in de map `visuals/` — meegeleverd: Dancing Bot, Stick Figures, Oscilloscoop, Vuurwerk, Sterrenveld, Spectrum bars |
 | 💡 Philips Hue | Lampen kleuren mee per nummer, met flits bij nummerwissel |
 | 📺 Beeld-modus | Tweede scherm (tv/tablet) toont de visuals gedempt en volgt de pc live |
 | ⚙️ Alles instelbaar | Titel-banner, scrolltekst, feestnaam, formaten, ondertiteling en meer |
@@ -111,6 +113,8 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | Funny teksten | Zelf te bewerken (ook via `teksten.txt`) en uit te breiden met de 🎲 Genereer-knop |
 | 🐱 Dansende kat | Kat-visualizer; danst op de echte beat bij mp3's. Gebruikt een katten-GIF uit `gifs/` (bestandsnaam met "cat"), anders de ingebouwde getekende kat |
 | Kat volledig scherm / 📸 Fotoshow | Visuals tijdens mp3/Spotify; wisselen elke 20 s willekeurig |
+| 🌈 Milkdrop | Winamp-visualizer aan/uit; wisselt elke 30 s van preset (echte audio bij mp3) |
+| 🧩 Visual-plugins | Per plugin aan/uit te vinken; eigen plugins in `visuals/` (zie LEES MIJ daar voor de API) |
 | Formaat gif-visual | Grootte van de GIF's in de stage-visual |
 | Ondertiteling (CC) | Standaard uit; aan = YouTube bepaalt |
 | 🔊 Fade in/uit | Zachte volume-overgang tussen nummers, instelbare duur (YouTube en mp3; Spotify niet) |
@@ -130,6 +134,7 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | `gifs/` | Feest-GIF's voor funny mode en visuals. GIF's met "cat" in de naam doen mee als dansende kat |
 | `videos/` | Korte filmpjes (mp4/webm); spelen als achtergrond (zonder geluid) bij mp3/Spotify |
 | `fotos/` | Foto's voor de fotoshow |
+| `visuals/` | Visual-plugins (.js) die meedraaien in de rotatie; zes stuks meegeleverd, eigen plugins toevoegen kan |
 
 Bestanden toevoegen kan gewoon terwijl de jukebox draait.
 
