@@ -34,9 +34,19 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
 #togs{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
 .tog{flex:1;min-width:90px;background:var(--panel);border:1px solid #2a2e3f;border-radius:12px;padding:10px 6px;font-size:12.5px;text-align:center;cursor:pointer;color:var(--dim)}
 .tog.on{border-color:var(--accent);color:#fff;background:rgba(255,45,120,.15)}
+#pend{display:none;background:rgba(255,45,120,.12);border:1px solid var(--accent);border-radius:14px;margin-bottom:10px;overflow:hidden}
+#pend .hd{padding:9px 13px 4px;font-size:11.5px;color:var(--accent);letter-spacing:1.2px;text-transform:uppercase;font-weight:800}
+#pend .pi{display:flex;align-items:center;gap:8px;padding:10px 13px;border-top:1px solid rgba(255,255,255,.07)}
+#pend .pi .tt{flex:1;min-width:0}
+#pend .pi .t{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pend .pi .a{font-size:12px;color:var(--dim)}
+#pend .pi button{flex:none;border:0;border-radius:10px;padding:8px 13px;font-size:15px;font-weight:800;cursor:pointer}
+#pend .ok{background:var(--accent2);color:#08312b}
+#pend .no{background:#2a2e3f;color:var(--dim)}
 </style></head><body>
 <div id="wrap">
   <div id="now"><div class="lbl">Nu op de beamer</div><div id="nowt">—</div><div id="nowa"></div></div>
+  <div id="pend"></div>
   <div id="ctrl">
     <button class="b" id="bPrev">⏮</button>
     <button class="b main" id="bToggle">⏯</button>
@@ -59,10 +69,34 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
     <div class="tog" data-key="marq" id="tMarq">📜 Scrolltekst</div>
     <div class="tog" data-key="guestMsg" id="tGmsg">💬 Berichtjes</div>
     <div class="tog" data-key="qrShow" id="tQr">🔳 QR</div>
+    <div class="tog" data-key="reqAuto" id="tAuto">⚡ Auto-verzoek</div>
   </div>
 </div>
 <script>
-var TRACKS=[],curId=null,togState={};
+var TRACKS=[],curId=null,togState={},PEND=[];
+function renderPend(){
+  var box=document.getElementById('pend');
+  if(!PEND.length){box.style.display='none';box.innerHTML='';return;}
+  box.style.display='block';box.innerHTML='';
+  var h=document.createElement('div');h.className='hd';
+  h.textContent='🎤 '+PEND.length+' verzoek'+(PEND.length>1?'en':'')+' wacht'+(PEND.length>1?'en':'')+' op je';
+  box.appendChild(h);
+  PEND.forEach(function(p,i){
+    var d=document.createElement('div');d.className='pi';
+    var type=p.type||'yt';var ic=type==='spotify'?'🟢 Spotify':'▶ YouTube';
+    d.innerHTML='<div class="tt"><div class="t">'+esc(p.title)+'</div><div class="a">'+ic+(p.artist?' · '+esc(p.artist):'')+'</div></div>';
+    var ok=document.createElement('button');ok.className='ok';ok.textContent='✓';
+    ok.onclick=function(){
+      fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({type:'approved',track:p})}).catch(function(){});
+      PEND.splice(i,1);renderPend();stat('Toegevoegd ✔');
+    };
+    var no=document.createElement('button');no.className='no';no.textContent='✕';
+    no.onclick=function(){PEND.splice(i,1);renderPend();stat('Verzoek geweigerd');};
+    d.appendChild(ok);d.appendChild(no);
+    box.appendChild(d);
+  });
+}
 function esc(s){return (s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
 function cmd(action,extra){
   var b={type:'cmd',action:action};if(extra)for(var k in extra)b[k]=extra[k];
@@ -196,6 +230,11 @@ document.querySelectorAll('.tog').forEach(function(el){
 var es=new EventSource('events');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
+  if(m.type==='pending'&&m.track){
+    PEND.push(m.track);renderPend();
+    try{if(navigator.vibrate)navigator.vibrate(120);}catch(e){}
+    return;
+  }
   if(m.type==='cfgstate'){
     togState=m.cfg||{};
     document.querySelectorAll('.tog').forEach(function(el){

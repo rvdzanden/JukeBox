@@ -13,6 +13,13 @@ p{color:var(--dim);line-height:1.5;font-size:14.5px}
 #go{width:100%;padding:16px;border-radius:14px;background:var(--accent);border:0;color:#fff;font-size:18px;font-weight:800;cursor:pointer}
 #go:disabled{opacity:.5}
 #res{margin-top:16px;font-size:16px;font-weight:700;min-height:24px}
+#zres{margin-top:14px;text-align:left;background:var(--panel);border:1px solid #2a2e3f;border-radius:14px;overflow:hidden;display:none}
+#zres .hd{padding:9px 14px 5px;font-size:11px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;font-weight:800}
+#zres .it{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid rgba(255,255,255,.06)}
+#zres .it .tt{flex:1;min-width:0;font-size:14.5px;line-height:1.3}
+#zres .it .tt small{display:block;color:var(--dim);font-size:12px}
+#zres .it button{flex:none;background:var(--accent);border:0;color:#fff;font-weight:800;font-size:14px;padding:9px 16px;border-radius:11px;cursor:pointer}
+#zres .it button:disabled{opacity:.55}
 #res.ok{color:var(--accent2)}#res.nee{color:#ff8080}
 hr{border:0;border-top:1px solid #2a2e3f;margin:28px 0 20px}
 h2{font-size:20px;margin:0 0 4px}
@@ -24,10 +31,11 @@ h2{font-size:20px;margin:0 0 4px}
 <div id="wrap">
   <div class="emoji">🎤🎶</div>
   <h1>Verzoeknummer</h1>
-  <p>Zet je favoriete plaat op de beamer! Typ <b>"Artiest - Titel"</b> of plak een YouTube/Spotify-link.</p>
+  <p>Zet je favoriete plaat op de beamer! Typ de <b>artiest en titel</b>, kies het juiste nummer uit de lijst, en stuur het in.</p>
   <input id="in" placeholder="bijv. Queen - Don't Stop Me Now">
-  <button id="go">🚀 Insturen</button>
+  <button id="go">🔍 Zoeken</button>
   <div id="res"></div>
+  <div id="zres"></div>
   <hr>
   <h2>💬 Berichtje op het scherm</h2>
   <p>Zet een groet, felicitatie of gekke boodschap groot op de beamer!</p>
@@ -47,24 +55,63 @@ function send(track){
     body:JSON.stringify({type:'request',reqId:reqId,track:track})}).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
   setTimeout(function(){if(pend[reqId]){res('Geen reactie van de jukebox…',false);delete pend[reqId];}},8000);
 }
-document.getElementById('go').onclick=function(){
-  var v=document.getElementById('in').value.trim();if(!v)return;
-  document.getElementById('go').disabled=true;
-  setTimeout(function(){document.getElementById('go').disabled=false;},2500);
-  res('Versturen…',true);
-  var sp=parseSp(v),yt=parseYt(v);
-  if(sp){fetch('spoembed?id='+sp).then(function(r){return r.json()}).then(function(j){
-    send({id:Date.now(),type:'spotify',spotifyId:sp,artist:'',title:(j&&j.title)||('Spotify '+sp)});});}
-  else if(yt){fetch('oembed?id='+yt).then(function(r){return r.json()}).then(function(j){
-    send({id:Date.now(),artist:(j&&j.author)||'',title:(j&&j.title)||('YouTube '+yt),videoId:yt});});}
-  else{
-    var artist='',title=v;
-    if(v.indexOf(' - ')>-1){var pp=v.split(' - ');artist=pp.shift().trim();title=pp.join(' - ').trim();}
-    send({id:Date.now(),artist:artist,title:title,videoId:null});
+function showResults(yt,sp){
+  var box=document.getElementById('zres');
+  box.innerHTML='';box.style.display='block';
+  var any=false;
+  function sec(t){var h=document.createElement('div');h.className='hd';h.textContent=t;box.appendChild(h);}
+  function item(main,sub,track){
+    any=true;
+    var d=document.createElement('div');d.className='it';
+    var tt=document.createElement('div');tt.className='tt';
+    tt.textContent=main;
+    if(sub){var sm=document.createElement('small');sm.textContent=sub;tt.appendChild(sm);}
+    var b=document.createElement('button');b.textContent='Insturen';
+    b.onclick=function(){
+      b.disabled=true;b.textContent='Verstuurd';
+      send(track);
+    };
+    d.appendChild(tt);d.appendChild(b);box.appendChild(d);
   }
-  document.getElementById('in').value='';
-};
-document.getElementById('in').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('go').click();});
+  if(yt&&yt.length){
+    sec('▶ Videoclips (YouTube)');
+    yt.slice(0,5).forEach(function(v){
+      item(v.title,'videoclip',{id:Date.now()+Math.random(),artist:'',title:v.title,videoId:v.videoId});
+    });
+  }
+  if(sp&&sp.length&&!sp.nokey){
+    sec('🟢 Nummers (Spotify)');
+    sp.slice(0,5).forEach(function(t){
+      item(t.title,t.artist,{id:Date.now()+Math.random(),type:'spotify',spotifyId:t.id,artist:t.artist,title:t.title});
+    });
+  }
+  if(!any){
+    box.innerHTML='<div class="hd">Geen resultaten</div><div class="it"><div class="tt">Niets gevonden. Probeer het anders te spellen, of voeg de artiest toe.</div></div>';
+  }
+}
+function doZoek(){
+  var v=document.getElementById('in').value.trim();if(!v)return;
+  var btn=document.getElementById('go');
+  btn.disabled=true;setTimeout(function(){btn.disabled=false;},1500);
+  document.getElementById('zres').style.display='none';
+  var sp=parseSp(v),yt=parseYt(v);
+  if(sp){res('Nummer ophalen…',true);
+    fetch('spoembed?id='+sp).then(function(r){return r.json()}).then(function(j){
+      res('',true);showResults([],[{id:sp,artist:'',title:(j&&j.title)||('Spotify '+sp)}]);});
+    return;}
+  if(yt){res('Video ophalen…',true);
+    fetch('oembed?id='+yt).then(function(r){return r.json()}).then(function(j){
+      res('',true);showResults([{videoId:yt,title:(j&&j.title)||('YouTube '+yt)}],[]);});
+    return;}
+  res('Zoeken…',true);
+  Promise.all([
+    fetch('ytsearch?q='+encodeURIComponent(v)).then(function(r){return r.json()}).catch(function(){return []}),
+    fetch('spsearch?q='+encodeURIComponent(v)).then(function(r){return r.json()}).catch(function(){return []})
+  ]).then(function(r){res('',true);showResults(r[0]||[],r[1]||[]);})
+   .catch(function(){res('Zoeken mislukt — zelfde wifi?',false);});
+}
+document.getElementById('go').onclick=doZoek;
+document.getElementById('in').addEventListener('keydown',function(e){if(e.key==='Enter')doZoek();});
 document.getElementById('mgo').onclick=function(){
   var msg=document.getElementById('mtxt').value.trim();
   if(!msg)return;
@@ -85,7 +132,9 @@ es.onmessage=function(ev){
   if(m.type==='reqresult'&&pend[m.reqId]){
     var p=pend[m.reqId];delete pend[m.reqId];
     if(p.kind==='msg')res(m.ok?'Je bericht verschijnt zo op het scherm! 💬':'Berichtjes staan momenteel uit 😢',m.ok);
-    else res(m.ok?('"'+p.title+'" staat in de lijst! 🎉'):'Verzoeknummers staan momenteel uit 😢',m.ok);
+    else if(m.ok===true)res('"'+p.title+'" staat in de lijst! 🎉',true);
+    else if(m.pending)res('"'+p.title+'" is ingestuurd — de DJ keurt hem zo goed 👀',true);
+    else res('Verzoeknummers staan momenteel uit 😢',false);
   }
 };
 </script></body></html>

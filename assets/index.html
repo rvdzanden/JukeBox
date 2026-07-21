@@ -420,6 +420,10 @@
       <div class="lbl"><b>🎤 Verzoeknummers door gasten</b>
         <label class="sw"><input type="checkbox" id="sReq"><i></i></label></div>
       <div class="desc">Gasten op je wifi kunnen nummers insturen via de verzoekpagina (adres staat in het opstartvenster en hieronder).</div>
+      <div class="extra" style="justify-content:space-between">
+        <span style="font-size:12.5px">Automatisch toevoegen<br><span style="color:var(--dim);font-size:11.5px">Uit = jij keurt elk verzoek goed op je telefoon.</span></span>
+        <label class="sw"><input type="checkbox" id="sReqAuto"><i></i></label>
+      </div>
     </div>
 
     <div class="set">
@@ -1012,7 +1016,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,fade:false,fadeSec:3,lanIp:''};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:''};
 var CFG={};
 function loadCfg(){
   try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}
@@ -1020,7 +1024,7 @@ function loadCfg(){
 }
 var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
-  'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc'];
+  'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc','reqAuto'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
@@ -1200,6 +1204,8 @@ function bindCfgUI(){
   f('sToast').onchange=function(){CFG.toasts=this.checked;saveCfg();};
   f('sReq').checked=CFG.requests;
   f('sReq').onchange=function(){CFG.requests=this.checked;saveCfg();toast(CFG.requests?'Verzoeknummers aan 🎤':'Verzoeknummers uit');};
+  f('sReqAuto').checked=CFG.reqAuto;
+  f('sReqAuto').onchange=function(){CFG.reqAuto=this.checked;saveCfg();toast(CFG.reqAuto?'Verzoeken worden automatisch toegevoegd':'Verzoeken moeten goedgekeurd worden');};
   f('sGmsg').checked=CFG.guestMsg;
   f('sGmsg').onchange=function(){CFG.guestMsg=this.checked;saveCfg();toast(CFG.guestMsg?'Berichtjes aan 💬':'Berichtjes uit');};
   f('sQr').checked=CFG.qrShow;
@@ -1762,6 +1768,14 @@ function startBus(){
         }
         return;
       }
+      if(m.type==='approved'&&!IS_DISPLAY&&m.track){
+        m.track.id=Date.now()+Math.random();
+        TRACKS.push(m.track);order.push(TRACKS.length-1);
+        saveTracks();buildList();
+        toast('✅ Verzoek toegevoegd: '+(m.track.title||''));
+        setTimeout(function(){fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'cmd',action:'reloadremote'})}).catch(function(){});},900);
+        return;
+      }
       if(m.type==='nrg'){
         if(IS_DISPLAY){remoteE=m.e||0;remoteET=Date.now();}
         return;
@@ -1780,6 +1794,15 @@ function startBus(){
       if(m.type==='request'&&m.track){
         var ok=!!CFG.requests;
         if(IS_DISPLAY)return;
+        if(ok&&!CFG.reqAuto){
+          // naar goedkeuringswachtrij op de bediening
+          fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({type:'pending',track:m.track})}).catch(function(){});
+          toast('🎤 Verzoek wacht op goedkeuring: '+(m.track.title||''));
+          fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({type:'reqresult',reqId:m.reqId,ok:false,pending:true})}).catch(function(){});
+          return;
+        }
         if(ok){
           m.track.id=Date.now()+Math.random();
           TRACKS.push(m.track);

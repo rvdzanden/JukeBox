@@ -16,7 +16,7 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 📜 Playlist-beheer | Toevoegen (link of "Artiest - Titel"), verwijderen, herordenen, shuffle, m3u8 import/export |
 | 🔍 Dubbel zoeken | Zoekt tegelijk op YouTube en Spotify en laat je kiezen welke versie je toevoegt |
 | 🖥️ Front-end / back-end | Speler op de beamer, live bediening op telefoon of tablet |
-| 🎤 Verzoeknummers | Aparte gastenpagina waarmee bezoekers nummers kunnen insturen (aan/uit te zetten) |
+| 🎤 Verzoeknummers | Gasten zoeken op YouTube/Spotify en sturen een bestaand nummer in; jij keurt goed of zet auto-modus aan |
 | 💬 Gastberichten | Gasten sturen een berichtje dat groot op het scherm verschijnt |
 | 🔳 QR-code in beeld | Scanbare QR op de speler die direct naar de gastenpagina linkt |
 | 🐱 Dansende kat | Visualizer die op de beat danst (echte audio-analyse bij mp3's) |
@@ -86,7 +86,9 @@ Zet in ⚙ **"🎤 Verzoeknummers door gasten"** aan en deel dit adres (bijv. al
 http://<jouw-pc-ip>:8765/verzoek.html
 ```
 
-Gasten kunnen alleen nummers insturen — niet skippen of verwijderen. Ingezonden nummers komen achteraan de playlist; op de beamer verschijnt een melding.
+Gasten typen een artiest of titel en krijgen **echte zoekresultaten** van YouTube en Spotify om uit te kiezen — ze kunnen dus geen niet-bestaand nummer insturen. Ze kunnen alleen insturen, niet skippen of verwijderen.
+
+Standaard belandt elk verzoek in een **goedkeuringswachtrij** op de telefoonbediening: je ziet titel en bron, met ✓ toevoegen of ✕ weigeren (de telefoon trilt bij een nieuw verzoek). Zet **"Automatisch toevoegen"** aan (of het knopje ⚡ Auto-verzoek) en verzoeken gaan direct de playlist in.
 
 Op dezelfde pagina kunnen gasten ook een **berichtje** achterlaten (met optionele naam) dat als tv-stijl balk onderin de beamer verschijnt — zet daarvoor **"💬 Berichtjes door gasten"** aan. Meerdere berichtjes worden na elkaar getoond (12 s per stuk, met aflopend tijdsbalkje).
 
@@ -119,6 +121,7 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | Ondertiteling (CC) | Standaard uit; aan = YouTube bepaalt |
 | 🔊 Fade in/uit | Zachte volume-overgang tussen nummers, instelbare duur (YouTube en mp3; Spotify niet) |
 | 🎤 Verzoeknummers | Gastenpagina aan/uit |
+| ⚡ Automatisch toevoegen | Uit = verzoeken eerst goedkeuren op de telefoon; aan = direct in de playlist |
 | 💬 Berichtjes door gasten | Gastberichten op het scherm aan/uit |
 | 🔳 QR-code op het scherm | Scanbare link naar de gastenpagina (rechtsonder in beeld) |
 | 🌐 Netwerkadres | Bij meerdere netwerkadressen kies je welk adres QR en links gebruiken (eenmalige vraag bij start) |
