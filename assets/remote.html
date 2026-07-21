@@ -196,6 +196,13 @@ document.querySelectorAll('.tog').forEach(function(el){
 var es=new EventSource('events');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
+  if(m.type==='cfgstate'){
+    togState=m.cfg||{};
+    document.querySelectorAll('.tog').forEach(function(el){
+      el.classList.toggle('on',!!togState[el.dataset.key]);
+    });
+    return;
+  }
   if(m.type==='state'){
     curId=m.id;
     document.getElementById('nowt').textContent=m.title||'—';
@@ -205,5 +212,6 @@ es.onmessage=function(ev){
   if(m.type==='cmd'&&(m.action==='reload'||m.action==='reloadremote'))load();
 };
 load();
+cmd('getcfg');
 </script></body></html>
                                                                                                                            

@@ -1018,7 +1018,19 @@ function loadCfg(){
   try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}
   if(!CFG._v2){if(CFG.partyName==='Lola')CFG.partyName='';CFG._v2=true;saveCfg();}
 }
-function saveCfg(){try{localStorage.setItem('lola_cfg',JSON.stringify(CFG));}catch(e){}}
+var cfgStateT=null;
+var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
+  'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc'];
+function sendCfgState(){
+  if(IS_DISPLAY)return;
+  var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type:'cfgstate',cfg:o})}).catch(function(){});
+}
+function saveCfg(){
+  try{localStorage.setItem('lola_cfg',JSON.stringify(CFG));}catch(e){}
+  clearTimeout(cfgStateT);cfgStateT=setTimeout(sendCfgState,300);
+}
 var FUNNY=[
  '🎉 FEESTJE!!! 🎉','💃 Proficiat {naam}! 🕺','🪩 Dansen alsof niemand kijkt! 🪩',
  '🍹 Wie het laatst lacht, danst het langst! 🍹','🎈 Polonaise!!! Iedereen aansluiten! 🎈',
@@ -1501,6 +1513,10 @@ document.getElementById('srchbtn').onclick=doSearch;
 document.getElementById('addin').addEventListener('keydown',function(e){if(e.key==='Enter')doSearch();});
 document.getElementById('btnFull').onclick=function(){if(!document.fullscreenElement){document.documentElement.requestFullscreen();}else{document.exitFullscreen();}};
 document.getElementById('btnCfg').onclick=openCfg;
+if(IS_DISPLAY){
+  var bc=document.getElementById('btnCfg');if(bc)bc.style.display='none';
+  var cf=document.getElementById('cfg');if(cf)cf.remove();
+}
 document.getElementById('btnExp').onclick=exportM3u;
 document.getElementById('btnMp3').onclick=importMp3s;
 document.getElementById('btnImp').onclick=function(){document.getElementById('impfile').click();};
@@ -1522,6 +1538,7 @@ document.addEventListener('mousemove',showControls);
 
 document.addEventListener('keydown',function(e){
   if(e.target.tagName==='INPUT')return;
+  if(IS_DISPLAY&&(e.key==='Escape'))return;
   if(e.key==='Escape')closeCfg();
   else if(e.key===' '){e.preventDefault();togglePlay();}
   else if(e.key==='ArrowRight')next();
@@ -1718,6 +1735,7 @@ function startBus(){
         return;
       }
       if(m.type!=='cmd')return;
+      if(m.action==='getcfg'){if(!IS_DISPLAY)sendCfgState();return;}
       if(m.action==='funnyreload'){var ta=document.getElementById('sFunList');if(ta)ta.value='';loadFunny();return;}
       if(IS_DISPLAY&&(m.action==='next'||m.action==='prev'||m.action==='playid'||m.action==='shuffle'))return;
       if(m.action==='next')next();
@@ -1732,6 +1750,17 @@ function startBus(){
     var origHandler=es.onmessage;
     es.onmessage=function(ev){
       var m;try{m=JSON.parse(ev.data)}catch(e){return}
+      if(m.type==='cfgstate'&&IS_DISPLAY&&m.cfg){
+        var chg=false;
+        for(var ck in m.cfg){
+          if(JSON.stringify(CFG[ck])!==JSON.stringify(m.cfg[ck])){CFG[ck]=m.cfg[ck];chg=true;}
+        }
+        if(chg){
+          saveCfg();applyTitle();applyCfg();funStart();renderPlugList();updateQr();
+          if(stageMode)pickStageMode();
+        }
+        return;
+      }
       if(m.type==='nrg'){
         if(IS_DISPLAY){remoteE=m.e||0;remoteET=Date.now();}
         return;
@@ -1765,7 +1794,8 @@ function startBus(){
     };
   }catch(e){}
 }
-loadCfg();applyTitle();applyCfg();bindCfgUI();showControls();loadPlayed();hueStart();funStart();initAudio();loadVids();loadFotos();loadFunny();loadVisualPlugins();if(!GIFS.length)funLoadGifs();requestAnimationFrame(catLoop);startBus();
+loadCfg();applyTitle();applyCfg();bindCfgUI();showControls();loadPlayed();hueStart();funStart();initAudio();loadVids();loadFotos();loadFunny();loadVisualPlugins();if(!GIFS.length)funLoadGifs();requestAnimationFrame(catLoop);startBus();setTimeout(sendCfgState,1200);
+if(IS_DISPLAY)setTimeout(function(){fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'cmd',action:'getcfg'})}).catch(function(){});},900);
 var LANIPS=[];
 function guessIp(){
   var i;
