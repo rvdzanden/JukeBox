@@ -1220,7 +1220,7 @@ function bindCfgUI(){
   f('sHueFlash').onchange=function(){CFG.hueFlash=this.checked;saveCfg();};
   if(CFG.hueUser&&CFG.hueIp)hueLoadLights();
 }
-function openCfg(){document.getElementById('cfg').classList.add('open');}
+function openCfg(){if(IS_DISPLAY)return;document.getElementById('cfg').classList.add('open');}
 function closeCfg(){document.getElementById('cfg').classList.remove('open');}
 
 /* ---------- helpers ---------- */
@@ -1515,7 +1515,8 @@ document.getElementById('btnFull').onclick=function(){if(!document.fullscreenEle
 document.getElementById('btnCfg').onclick=openCfg;
 if(IS_DISPLAY){
   var bc=document.getElementById('btnCfg');if(bc)bc.style.display='none';
-  var cf=document.getElementById('cfg');if(cf)cf.remove();
+  var cf=document.getElementById('cfg');
+  if(cf){cf.style.display='none';cf.classList.remove('open');cf.style.pointerEvents='none';}
 }
 document.getElementById('btnExp').onclick=exportM3u;
 document.getElementById('btnMp3').onclick=importMp3s;
