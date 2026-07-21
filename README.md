@@ -76,7 +76,7 @@ Open op je telefoon (zelfde wifi) het adres uit het consolevenster:
 http://<jouw-pc-ip>:8765/remote.html
 ```
 
-Je ziet live wat er speelt, kunt skippen, pauzeren, shufflen, nummers toevoegen/verwijderen/zoeken, direct een nummer starten (tik erop) en snel Funny mode, Kat, Hue en Scrolltekst schakelen. Alles wordt direct doorgevoerd op de beamer.
+Je ziet live wat er speelt, kunt skippen, pauzeren, shufflen, nummers toevoegen/verwijderen/herordenen/zoeken en direct een nummer starten (tik erop). Onderaan staan snelle schakelaars én de knop **⚙ Alle instellingen**: daarmee bedien je vanaf je telefoon élke instelling van de speler — feestnaam, titel-banner, scrolltekst, funny mode, alle visuals en plugins, fade, verzoeknummers, berichtjes, QR, Hue-effecten, plus acties zoals "alle video's vooraf opzoeken". Alles wordt direct doorgevoerd op de beamer en de tv.
 
 ### Verzoeknummers voor gasten
 

@@ -1024,12 +1024,14 @@ function loadCfg(){
 }
 var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
-  'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc','reqAuto'];
+  'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc',
+  'reqAuto','requests','fade','fadeSec','autohide','toasts','hueMode','hueTempo','hueBri','hueFlash'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
+  var pn=PLUGINS.map(function(p){return p.name;});
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'cfgstate',cfg:o})}).catch(function(){});
+    body:JSON.stringify({type:'cfgstate',cfg:o,plugNames:pn,hueLights:(CFG.hueLights||[]).length})}).catch(function(){});
 }
 function saveCfg(){
   try{localStorage.setItem('lola_cfg',JSON.stringify(CFG));}catch(e){}
@@ -1743,6 +1745,8 @@ function startBus(){
       }
       if(m.type!=='cmd')return;
       if(m.action==='getcfg'){if(!IS_DISPLAY)sendCfgState();return;}
+      if(m.action==='prefetch'){if(!IS_DISPLAY){prefetchAll();toast('Alle video\'s worden opgezocht…');}return;}
+      if(m.action==='resetplayed'){if(!IS_DISPLAY)resetPlayed();return;}
       if(m.action==='funnyreload'){var ta=document.getElementById('sFunList');if(ta)ta.value='';loadFunny();return;}
       if(IS_DISPLAY&&(m.action==='next'||m.action==='prev'||m.action==='playid'||m.action==='shuffle'))return;
       if(m.action==='next')next();
@@ -1751,7 +1755,13 @@ function startBus(){
       else if(m.action==='shuffle')doShuffle();
       else if(m.action==='playid'){var i=-1;for(var k=0;k<TRACKS.length;k++)if(String(TRACKS[k].id)===String(m.id)){i=k;break;}if(i>-1)jumpTo(i);}
       else if(m.action==='reload')reloadTracks();
-      else if(m.action==='cfg'){CFG[m.key]=m.value;saveCfg();applyTitle();applyCfg();hueStart();funStart();updateQr();}
+      else if(m.action==='cfg'){
+        CFG[m.key]=m.value;saveCfg();
+        applyTitle();applyCfg();hueStart();funStart();updateQr();renderPlugList();
+        if(!CFG.fade)restoreVol();
+        if(stageMode&&['catStage','fotoShow','milk','plugVis','plugOff'].indexOf(m.key)>-1)pickStageMode();
+        if(!IS_DISPLAY){try{bindCfgUI();}catch(e){}}
+      }
     };
     es.addEventListener('message',function(){});
     var origHandler=es.onmessage;

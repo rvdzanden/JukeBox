@@ -43,6 +43,30 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
 #pend .pi button{flex:none;border:0;border-radius:10px;padding:8px 13px;font-size:15px;font-weight:800;cursor:pointer}
 #pend .ok{background:var(--accent2);color:#08312b}
 #pend .no{background:#2a2e3f;color:var(--dim)}
+#cfgbtn{width:100%;margin-top:8px;background:var(--panel);border:1px solid #2a2e3f;border-radius:12px;padding:12px;font-size:14px;font-weight:800;color:var(--text);cursor:pointer}
+#cfgsheet{position:fixed;inset:0;background:#0c0d12;z-index:80;display:none;flex-direction:column}
+#cfgsheet.open{display:flex}
+#cfghd{display:flex;align-items:center;gap:10px;padding:14px;border-bottom:1px solid #23273a}
+#cfghd h2{margin:0;font-size:18px;flex:1}
+#cfghd button{background:var(--accent);border:0;color:#fff;font-weight:800;border-radius:11px;padding:10px 16px;font-size:15px;cursor:pointer}
+#cfgbody{flex:1;overflow-y:auto;padding:10px 14px 30px}
+.cs{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.cs .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cs b{font-size:14.5px;font-weight:700}
+.cs .d{color:var(--dim);font-size:11.5px;margin-top:3px;line-height:1.4}
+.cs input[type=text]{width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:14px}
+.cs input[type=number]{width:78px;padding:8px;border-radius:9px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:14px}
+.cs select{padding:8px;border-radius:9px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:14px}
+.cs input[type=range]{flex:1;min-width:110px}
+.cs .sub{display:flex;align-items:center;gap:9px;margin-top:9px;font-size:12.5px;color:var(--dim);flex-wrap:wrap}
+.cs .act{width:100%;margin-top:8px;background:var(--panel);border:1px solid #2a2e3f;color:var(--text);border-radius:11px;padding:11px;font-size:13.5px;font-weight:700;cursor:pointer}
+.sw2{position:relative;width:46px;height:26px;flex:none}
+.sw2 input{opacity:0;width:0;height:0}
+.sw2 i{position:absolute;inset:0;background:#2a2e3f;border-radius:26px;cursor:pointer;transition:.2s}
+.sw2 i:before{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.sw2 input:checked+i{background:var(--accent)}
+.sw2 input:checked+i:before{transform:translateX(20px)}
+.plugchip{font-size:12px;display:flex;align-items:center;gap:5px;background:var(--panel);border:1px solid #2a2e3f;border-radius:9px;padding:7px 10px}
 </style></head><body>
 <div id="wrap">
   <div id="now"><div class="lbl">Nu op de beamer</div><div id="nowt">—</div><div id="nowa"></div></div>
@@ -71,9 +95,153 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
     <div class="tog" data-key="qrShow" id="tQr">🔳 QR</div>
     <div class="tog" data-key="reqAuto" id="tAuto">⚡ Auto-verzoek</div>
   </div>
+  <button id="cfgbtn">⚙ Alle instellingen</button>
+</div>
+<div id="cfgsheet">
+  <div id="cfghd"><h2>⚙ Instellingen</h2><button id="cfgclose2">Klaar</button></div>
+  <div id="cfgbody"></div>
 </div>
 <script>
-var TRACKS=[],curId=null,togState={},PEND=[];
+var TRACKS=[],curId=null,togState={},PEND=[],CFG={},PLUGNAMES=[],HUELIGHTS=0;
+function setCfg(k,v){
+  CFG[k]=v;
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type:'cmd',action:'cfg',key:k,value:v})}).catch(function(){});
+}
+var CFGSPEC=[
+ {h:'Algemeen'},
+ {k:'partyName',t:'Feestnaam',d:'Werkt door in de titel en teksten. Leeg = "Party JukeBox!". Gebruik {naam} in je scrolltekst.',type:'text',ph:'bijv. Lola'},
+ {h:'In beeld'},
+ {k:'banner',t:'Titel groot in beeld',d:'Toont artiest + titel bij elk nieuw nummer.',type:'bool',
+   extra:[{k:'bannerSec',t:'Zichtbaar (sec)',type:'num',min:3,max:120}]},
+ {k:'marq',t:'Scrolltekst',d:'Doorlopende feesttekst bovenin.',type:'bool',
+   extra:[{k:'marqTxt',t:'Tekst',type:'text',ph:'FEESTJE!!! 🎉'},
+          {k:'marqSpd',t:'Snelheid',type:'sel',opts:[[30,'Langzaam'],[18,'Normaal'],[10,'Snel']]}]},
+ {k:'fun',t:'😜 Funny mode',d:'Wisselende feestteksten + zwevende emoji\'s en GIF\'s.',type:'bool',
+   extra:[{k:'funSize',t:'Formaat',type:'rng',min:50,max:250,step:10,unit:'%'},
+          {k:'funGifPct',t:"Aandeel GIF's",type:'rng',min:0,max:100,step:5,unit:'%'}]},
+ {k:'qrShow',t:'🔳 QR-code in beeld',d:'Scanbare link naar de gastenpagina (rechtsonder).',type:'bool'},
+ {h:'Visuals bij mp3 en Spotify'},
+ {k:'cat',t:'🐱 Dansende kat',d:'Danst op de beat.',type:'bool',
+   extra:[{k:'catSize',t:'Formaat',type:'rng',min:60,max:220,step:10,unit:'%'}]},
+ {k:'catStage',t:'Kat volledig scherm',d:'Kat groot in beeld tijdens audio-nummers.',type:'bool'},
+ {k:'fotoShow',t:'📸 Fotoshow',d:"Toont foto's uit de map 'fotos'.",type:'bool'},
+ {k:'milk',t:'🌈 Milkdrop (Winamp)',d:'Klassieke Winamp-visualizer, wisselt elke 30 s van preset.',type:'bool'},
+ {k:'plugVis',t:'🧩 Visual-plugins',d:'Eigen visuals uit de map "visuals".',type:'bool',plugins:true},
+ {k:'stageGifSize',t:'Formaat gif-visual',type:'rng',min:30,max:92,step:2,unit:'%'},
+ {h:'Geluid en video'},
+ {k:'fade',t:'🔊 Fade in/uit',d:'Zachte overgang tussen nummers (niet bij Spotify).',type:'bool',
+   extra:[{k:'fadeSec',t:'Duur (sec)',type:'num',min:1,max:10}]},
+ {k:'cc',t:'Ondertiteling (CC)',d:'Uit = ondertiteling onderdrukken.',type:'bool'},
+ {h:'Gasten'},
+ {k:'requests',t:'🎤 Verzoeknummers',d:'Gasten kunnen nummers insturen via de verzoekpagina.',type:'bool'},
+ {k:'reqAuto',t:'⚡ Automatisch toevoegen',d:'Uit = jij keurt elk verzoek hierboven goed.',type:'bool'},
+ {k:'guestMsg',t:'💬 Berichtjes',d:'Gastberichten verschijnen onderin het scherm.',type:'bool'},
+ {h:'Verlichting'},
+ {k:'hueOn',t:'💡 Philips Hue lichtshow',d:'Koppelen doe je eenmalig op de pc.',type:'bool',hue:true,
+   extra:[{k:'hueMode',t:'Effect',type:'sel',opts:[['cycle','Kleurencyclus'],['pulse','Pulserend'],['song','Rustig per nummer']]},
+          {k:'hueTempo',t:'Tempo',type:'sel',opts:[[2000,'Langzaam'],[1000,'Normaal'],[500,'Snel']]},
+          {k:'hueBri',t:'Helderheid',type:'rng',min:30,max:254,step:8},
+          {k:'hueFlash',t:'Flits bij wissel',type:'bool'}]},
+ {h:'Scherm'},
+ {k:'autohide',t:'Knoppen automatisch verbergen',type:'bool'},
+ {k:'toasts',t:'Meldingen op het scherm',type:'bool'},
+ {h:'Acties'},
+ {act:'prefetch',t:"🔎 Alle video's vooraf opzoeken",d:'Zoekt alle ontbrekende YouTube-video\'s in één keer op.'},
+ {act:'resetplayed',t:'♻ Reset afgespeeld-markeringen',d:'Alles telt weer als nog te spelen.'}
+];
+function ctlFor(sp){
+  var wrap=document.createElement('div');
+  if(sp.type==='bool'){
+    var l=document.createElement('label');l.className='sw2';
+    var cb=document.createElement('input');cb.type='checkbox';cb.checked=!!CFG[sp.k];
+    cb.onchange=function(){setCfg(sp.k,cb.checked);buildCfg();};
+    l.appendChild(cb);l.appendChild(document.createElement('i'));
+    return l;
+  }
+  if(sp.type==='num'){
+    var n=document.createElement('input');n.type='number';n.min=sp.min;n.max=sp.max;n.value=CFG[sp.k];
+    n.onchange=function(){var v=Math.max(sp.min,Math.min(sp.max,parseInt(n.value)||sp.min));n.value=v;setCfg(sp.k,v);};
+    return n;
+  }
+  if(sp.type==='text'){
+    var t=document.createElement('input');t.type='text';t.value=CFG[sp.k]||'';if(sp.ph)t.placeholder=sp.ph;
+    t.onchange=function(){setCfg(sp.k,t.value);};
+    return t;
+  }
+  if(sp.type==='sel'){
+    var se=document.createElement('select');
+    sp.opts.forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];se.appendChild(op);});
+    se.value=String(CFG[sp.k]);
+    se.onchange=function(){var v=se.value;setCfg(sp.k,isNaN(v)?v:parseInt(v));};
+    return se;
+  }
+  if(sp.type==='rng'){
+    var box=document.createElement('div');box.style.cssText='display:flex;align-items:center;gap:8px;flex:1';
+    var r=document.createElement('input');r.type='range';r.min=sp.min;r.max=sp.max;r.step=sp.step||1;r.value=CFG[sp.k];
+    var out=document.createElement('span');out.style.cssText='width:44px;text-align:right;color:var(--dim)';
+    out.textContent=CFG[sp.k]+(sp.unit||'');
+    r.oninput=function(){out.textContent=r.value+(sp.unit||'');};
+    r.onchange=function(){setCfg(sp.k,parseInt(r.value));};
+    box.appendChild(r);box.appendChild(out);
+    return box;
+  }
+  return wrap;
+}
+function buildCfg(){
+  var b=document.getElementById('cfgbody');b.innerHTML='';
+  CFGSPEC.forEach(function(sp){
+    if(sp.h){
+      var h=document.createElement('div');
+      h.style.cssText='margin:16px 0 2px;font-size:11.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent2);font-weight:800';
+      h.textContent=sp.h;b.appendChild(h);return;
+    }
+    var d=document.createElement('div');d.className='cs';
+    if(sp.act){
+      var ab=document.createElement('button');ab.className='act';ab.textContent=sp.t;
+      ab.onclick=function(){cmd(sp.act);stat('Opdracht verstuurd');};
+      d.appendChild(ab);
+      if(sp.d){var dd=document.createElement('div');dd.className='d';dd.textContent=sp.d;d.appendChild(dd);}
+      b.appendChild(d);return;
+    }
+    var row=document.createElement('div');row.className='row';
+    var lab=document.createElement('div');
+    var bb=document.createElement('b');bb.textContent=sp.t;lab.appendChild(bb);
+    if(sp.d){var dv=document.createElement('div');dv.className='d';dv.textContent=sp.d;lab.appendChild(dv);}
+    row.appendChild(lab);
+    if(sp.type==='rng'){d.appendChild(lab);var rr=document.createElement('div');rr.className='sub';rr.appendChild(ctlFor(sp));d.appendChild(rr);}
+    else{row.appendChild(ctlFor(sp));d.appendChild(row);}
+    if(sp.type==='text'&&sp.k==='partyName')d.appendChild(ctlFor(sp));
+    if(sp.hue&&!HUELIGHTS){var w=document.createElement('div');w.className='d';w.style.color='#ffb86b';w.textContent='Nog geen lampen gekoppeld — doe dat eenmalig op de pc.';d.appendChild(w);}
+    if(sp.extra&&CFG[sp.k]){
+      sp.extra.forEach(function(ex){
+        var sub=document.createElement('div');sub.className='sub';
+        var sl=document.createElement('span');sl.textContent=ex.t;sub.appendChild(sl);
+        sub.appendChild(ctlFor(ex));
+        d.appendChild(sub);
+      });
+    }
+    if(sp.plugins&&CFG.plugVis&&PLUGNAMES.length){
+      var pw=document.createElement('div');pw.className='sub';
+      PLUGNAMES.forEach(function(nm){
+        var off=(CFG.plugOff||[]).indexOf(nm)>-1;
+        var chip=document.createElement('label');chip.className='plugchip';
+        if(!off)chip.style.borderColor='var(--accent2)';
+        var cb=document.createElement('input');cb.type='checkbox';cb.checked=!off;
+        cb.onchange=function(){
+          var setO=(CFG.plugOff||[]).slice();
+          var i=setO.indexOf(nm);
+          if(cb.checked){if(i>-1)setO.splice(i,1);}else if(i===-1)setO.push(nm);
+          setCfg('plugOff',setO);buildCfg();
+        };
+        chip.appendChild(cb);chip.appendChild(document.createTextNode(nm));
+        pw.appendChild(chip);
+      });
+      d.appendChild(pw);
+    }
+    b.appendChild(d);
+  });
+}
 function renderPend(){
   var box=document.getElementById('pend');
   if(!PEND.length){box.style.display='none';box.innerHTML='';return;}
@@ -218,6 +386,14 @@ function doSearch(){
   });
 }
 document.getElementById('srchbtn').onclick=doSearch;
+document.getElementById('cfgbtn').onclick=function(){
+  cmd('getcfg');
+  document.getElementById('cfgsheet').classList.add('open');
+  buildCfg();
+};
+document.getElementById('cfgclose2').onclick=function(){
+  document.getElementById('cfgsheet').classList.remove('open');
+};
 document.getElementById('addin').addEventListener('keydown',function(e){if(e.key==='Enter')doSearch();});
 document.getElementById('zoek').addEventListener('input',render);
 document.querySelectorAll('.tog').forEach(function(el){
@@ -237,6 +413,10 @@ es.onmessage=function(ev){
   }
   if(m.type==='cfgstate'){
     togState=m.cfg||{};
+    CFG=m.cfg||{};
+    if(m.plugNames)PLUGNAMES=m.plugNames;
+    if(typeof m.hueLights==='number')HUELIGHTS=m.hueLights;
+    if(document.getElementById('cfgsheet').classList.contains('open'))buildCfg();
     document.querySelectorAll('.tog').forEach(function(el){
       el.classList.toggle('on',!!togState[el.dataset.key]);
     });
@@ -253,4 +433,3 @@ es.onmessage=function(ev){
 load();
 cmd('getcfg');
 </script></body></html>
-                                                                                                                           
