@@ -598,6 +598,7 @@ function hueStart(){hueStop();if(IS_DISPLAY)return;if(CFG.hueOn&&CFG.hueUser)hue
 
 /* ---------- dansende kat ---------- */
 var audioCtx=null, analyser=null, freqArr=null, catE=0, catPhase=0, catLastTs=0;
+var remoteE=0, remoteET=0;
 function catInitAnalyser(){
   if(analyser||!audioEl)return;
   try{
@@ -611,12 +612,16 @@ function catInitAnalyser(){
 }
 function catEnergy(ts){
   var t=TRACKS[idx]||{};var type=t.type||'yt';
-  if(type==='mp3'&&analyser&&!audioEl.paused){
+  if(type==='mp3'&&analyser&&!audioEl.paused&&!IS_DISPLAY){
     analyser.getByteFrequencyData(freqArr);
     var sum=0,n=10;
     for(var i=1;i<=n;i++)sum+=freqArr[i];
     var bass=(sum/n)/255;
     catE=catE*0.6+bass*0.4;              // smoothing
+    return Math.min(1,catE*1.5);
+  }
+  if(IS_DISPLAY&&(Date.now()-remoteET)<700){
+    catE=catE*0.5+remoteE*0.5;
     return Math.min(1,catE*1.5);
   }
   // vast feestritme 124 bpm
@@ -725,7 +730,7 @@ function milkStart(){
       if(stageMode!=='milk')return;
       milkRAF=requestAnimationFrame(frame);
       var t=TRACKS[idx]||{};
-      if(milkGain)milkGain.gain.value=((t.type||'yt')==='mp3')?0:Math.pow(catEnergy(performance.now()),1.3)*0.7;
+      if(milkGain)milkGain.gain.value=((t.type||'yt')==='mp3'&&!IS_DISPLAY)?0:Math.pow(catEnergy(performance.now()),1.3)*0.7;
       try{milkViz.render();}catch(e){}
     })();
     clearInterval(milkPresetT);
@@ -768,7 +773,7 @@ function loadVisualPlugins(){
   }).catch(function(){});
 }
 var plugApi={
-  analyser:function(){var t=TRACKS[idx]||{};return ((t.type||'yt')==='mp3')?analyser:null;},
+  analyser:function(){var t=TRACKS[idx]||{};return ((t.type||'yt')==='mp3'&&!IS_DISPLAY)?analyser:null;},
   energy:function(){return catEnergy(performance.now());}
 };
 function plugStart(n){
@@ -1635,6 +1640,18 @@ syncClock();setInterval(syncClock,300000);
 function serverNow(){return Date.now()+srvOffset;}
 setInterval(function(){
   if(IS_DISPLAY)return;
+  var tN=TRACKS[idx]||{};
+  if((tN.type||'yt')!=='mp3')return;
+  if(!analyser||!audioEl||audioEl.paused)return;
+  var arrN=new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(arrN);
+  var sumN=0;for(var iN=1;iN<=10;iN++)sumN+=arrN[iN];
+  var eN=Math.min(1,(sumN/10)/255*1.5);
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type:'nrg',e:Math.round(eN*100)/100})}).catch(function(){});
+},110);
+setInterval(function(){
+  if(IS_DISPLAY)return;
   var t=TRACKS[idx];if(!t)return;
   var type=t.type||'yt';var pos=null,paused=false;
   if(type==='yt'&&ready&&player&&player.getCurrentTime){
@@ -1715,6 +1732,10 @@ function startBus(){
     var origHandler=es.onmessage;
     es.onmessage=function(ev){
       var m;try{m=JSON.parse(ev.data)}catch(e){return}
+      if(m.type==='nrg'){
+        if(IS_DISPLAY){remoteE=m.e||0;remoteET=Date.now();}
+        return;
+      }
       if(m.type==='gmsgshow'){
         queueGmsg(String(m.name||'').slice(0,40),String(m.msg||'').slice(0,200));
         return;
