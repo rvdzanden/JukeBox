@@ -35,6 +35,8 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🤳 Selfie-inzendingen | Gasten sturen een selfie (opgeslagen in selfies/), verschijnt als pop-up en in de fotoshow |
 | 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
 | 🎙️ Virtuele DJ | Spraak-DJ die nummers aankondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
+| 🎚️ Audio-reactief | Vangt de uitgaande audio op (tab/systeem of mic) zodat álle visuals op de echte muziek meelopen — ook YouTube en Spotify |
+| ⏱️ Voortgang | Voortgangsbalk met verstreken/resterende tijd en totale duur op het dashboard |
 | 🔒 Beheer-wachtwoord | Telefoonbediening met wachtwoord (admin.txt); pc = altijd toegang |
 | 🚫 Gasten blokkeren | Lastposten blokkeren op gast-ID/IP (blocklist.txt) |
 | ⚙️ Alles instelbaar | Titel-banner, scrolltekst, feestnaam, formaten, ondertiteling en meer |

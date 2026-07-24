@@ -144,6 +144,11 @@
 #dash .np .ar{font-size:15px;color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dash .np .nx{margin-top:14px;font-size:14px;color:var(--dim)}
 #dash .np .nx b{color:#fff;font-weight:700}
+#dprogwrap{margin-top:14px}
+#dprogbar{height:7px;background:#2a2e3f;border-radius:5px;overflow:hidden}
+#dprogfill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .45s linear}
+#dtime{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-top:5px;font-variant-numeric:tabular-nums}
+#dtime #dtrem{color:var(--accent2)}
 #dash .ctrl{display:flex;gap:8px;flex-wrap:wrap}
 #dash .ctrl button{background:#1b1e2b;color:var(--text);border:1px solid #2a2e3f;border-radius:11px;padding:11px 15px;font-size:16px;font-weight:700;cursor:pointer}
 #dash .ctrl button:hover{border-color:var(--accent)}
@@ -332,6 +337,8 @@
           <div class="t" id="dnpTitle">—</div>
           <div class="ar" id="dnpArtist"></div>
           <div class="nx" id="dnpNext"></div>
+          <div id="dprogwrap"><div id="dprogbar"><div id="dprogfill"></div></div>
+            <div id="dtime"><span id="dtcur">0:00</span><span id="dtrem"></span><span id="dtdur">0:00</span></div></div>
           <div class="ctrl" style="margin-top:14px">
             <button id="dPrev">⏮</button>
             <button class="main" id="dPlay">⏸</button>
@@ -493,6 +500,15 @@
       <div class="lbl"><b>Meldingen (toasts)</b>
         <label class="sw"><input type="checkbox" id="sToast"><i></i></label></div>
       <div class="desc">Kleine meldingen zoals "Zoeken…" en "Shuffle aan".</div>
+    </div>
+
+    <div class="set">
+      <div class="lbl"><b>🎚️ Audio-reactief (alle bronnen)</b>
+        <label class="sw"><input type="checkbox" id="sAudioReact"><i></i></label></div>
+      <div class="desc">Vangt de uitgaande audio op en laat álle visuals (kat, spectrum, Milkdrop, scrolltekst, Hue) op de échte muziek meelopen — óók YouTube en Spotify. Kies de bron en klik op Koppelen (eenmalig per sessie, browser vraagt toestemming).</div>
+      <div class="extra">Bron: <select id="sAudioSrc"><option value="tab">Tab-/systeemgeluid (beste)</option><option value="mic">Microfoon (simpel)</option></select>
+        <button class="btn" id="sCapBtn" style="padding:8px 12px;font-size:13px">🎧 Koppelen</button></div>
+      <div class="extra"><span id="sCapStat" style="font-size:12px;color:var(--dim)">Niet gekoppeld</span></div>
     </div>
 
     <div class="set">
@@ -743,8 +759,51 @@ function catInitAnalyser(){
     src.connect(analyser);analyser.connect(audioCtx.destination);
   }catch(e){analyser=null;}
 }
+/* ---------- eigen audio-processor (alle bronnen) ---------- */
+var capAnalyser=null, capArr=null, capReady=false, capStream=null;
+function activeAnalyser(){return (CFG.audioReact&&capReady&&capAnalyser)?capAnalyser:null;}
+function stopAudioCapture(){
+  capReady=false;
+  if(capStream){try{capStream.getTracks().forEach(function(t){t.stop();});}catch(e){}capStream=null;}
+  capAnalyser=null;
+  var b=document.getElementById('sCapStat');if(b)b.textContent='Niet gekoppeld';
+}
+function startAudioCapture(){
+  if(IS_DISPLAY)return;
+  var st=document.getElementById('sCapStat');if(st)st.textContent='Bron kiezen…';
+  var p;
+  try{
+    if(CFG.audioSource==='mic')
+      p=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    else
+      p=navigator.mediaDevices.getDisplayMedia({audio:true,video:true});
+  }catch(e){toast('Audio koppelen niet ondersteund in deze browser');return;}
+  p.then(function(stream){
+    stream.getVideoTracks().forEach(function(t){t.stop();});
+    if(!stream.getAudioTracks().length){toast('Geen audio in de bron — deel een tabblad/scherm MÉT geluid');if(st)st.textContent='Geen audio gevonden';return;}
+    if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}}
+    if(audioCtx.state==='suspended')audioCtx.resume().catch(function(){});
+    capStream=stream;
+    var src=audioCtx.createMediaStreamSource(stream);
+    capAnalyser=audioCtx.createAnalyser();capAnalyser.fftSize=256;
+    capArr=new Uint8Array(capAnalyser.frequencyBinCount);
+    src.connect(capAnalyser);           // NIET naar destination -> geen echo
+    capReady=true;
+    if(st)st.textContent='✅ Gekoppeld ('+(CFG.audioSource==='mic'?'microfoon':'tab/systeem')+')';
+    toast('🎚️ Audio-reactief actief');
+    stream.getAudioTracks()[0].onended=function(){stopAudioCapture();toast('Audio-koppeling gestopt');};
+    try{if(stageMode==='milk'){milkStop();milkStart();}}catch(e){}
+  }).catch(function(){if(st)st.textContent='Geannuleerd/mislukt';});
+}
 function catEnergy(ts){
   var t=TRACKS[idx]||{};var type=t.type||'yt';
+  var ca=activeAnalyser();
+  if(ca){
+    ca.getByteFrequencyData(capArr);
+    var sc=0;for(var ic=1;ic<=10;ic++)sc+=capArr[ic];
+    catE=catE*0.6+((sc/10)/255)*0.4;
+    return Math.min(1,catE*1.7);
+  }
   if(type==='mp3'&&analyser&&!audioEl.paused&&!IS_DISPLAY){
     analyser.getByteFrequencyData(freqArr);
     var sum=0,n=10;
@@ -823,6 +882,7 @@ function milkLoadLibs(cb){
   document.head.appendChild(s1);
 }
 function milkBus(){
+  var ca=activeAnalyser();if(ca)return ca;
   if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return null;}}
   if(!milkBusNode){
     milkBusNode=audioCtx.createGain();
@@ -907,7 +967,7 @@ function loadVisualPlugins(){
   }).catch(function(){});
 }
 var plugApi={
-  analyser:function(){var t=TRACKS[idx]||{};return ((t.type||'yt')==='mp3'&&!IS_DISPLAY)?analyser:null;},
+  analyser:function(){var ca=activeAnalyser();if(ca)return ca;var t=TRACKS[idx]||{};return ((t.type||'yt')==='mp3'&&!IS_DISPLAY)?analyser:null;},
   energy:function(){return catEnergy(performance.now());}
 };
 function plugStart(n){
@@ -1016,7 +1076,7 @@ function importMp3s(){
   }).catch(function(){toast('MP3-lijst ophalen mislukt');});
 }
 /* ---------- spotify ---------- */
-var spAPI=null, spCtrl=null, spPendingUri=null, spEndFired=false;
+var spAPI=null, spCtrl=null, spPendingUri=null, spEndFired=false, spPos=0, spDur=0;
 window.onSpotifyIframeApiReady=function(api){
   spAPI=api;
   if(spPendingUri)spCreate(spPendingUri);
@@ -1032,6 +1092,7 @@ function spCreate(uri){
     spCtrl=ctrl;
     ctrl.addListener('playback_update',function(e){
       var d=e.data||{};
+      spPos=d.position||0;spDur=d.duration||0;
       if(d.duration>0&&d.position>0&&d.position>=d.duration-700&&!spEndFired){
         spEndFired=true;markPlayed(idx);next();
       }
@@ -1147,7 +1208,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djPitch:1,djVoice:''};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djPitch:1,djVoice:'',audioReact:false,audioSource:'tab'};
 var CFG={};
 function loadCfg(){
   try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}
@@ -1157,7 +1218,7 @@ var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
   'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc',
   'reqAuto','requests','fade','fadeSec','autohide','toasts','hueMode','hueTempo','hueBri','hueFlash',
-  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djPitch'];
+  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djPitch','audioReact','audioSource'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
@@ -1359,6 +1420,12 @@ function bindCfgUI(){
   f('sGuestPhoto').onchange=function(){CFG.guestPhoto=this.checked;saveCfg();toast(CFG.guestPhoto?'Foto-inzendingen aan 🤳':'Foto-inzendingen uit');};
   f('sAutoDJ').checked=CFG.autoDJ;
   f('sAutoDJ').onchange=function(){CFG.autoDJ=this.checked;saveCfg();toast(CFG.autoDJ?'Auto-DJ aan 🎧':'Auto-DJ uit');};
+  f('sAudioReact').checked=CFG.audioReact;
+  f('sAudioSrc').value=CFG.audioSource||'tab';
+  f('sAudioSrc').onchange=function(){CFG.audioSource=this.value;saveCfg();};
+  f('sAudioReact').onchange=function(){CFG.audioReact=this.checked;saveCfg();if(!CFG.audioReact)stopAudioCapture();else{document.getElementById('sCapStat').textContent='Klik op Koppelen om te starten';}};
+  f('sCapBtn').onclick=function(){CFG.audioReact=true;f('sAudioReact').checked=true;saveCfg();startAudioCapture();};
+  if(capReady)document.getElementById('sCapStat').textContent='✅ Gekoppeld';
   f('sDj').checked=CFG.dj;
   f('sDj').onchange=function(){CFG.dj=this.checked;saveCfg();if(CFG.dj)djLoadVoices();toast(CFG.dj?'Virtuele DJ aan 🎙️':'Virtuele DJ uit');};
   f('sDjChat').value=CFG.djChat;f('sDjChatVal').textContent=djChatLabel(CFG.djChat);
@@ -1845,12 +1912,16 @@ function serverNow(){return Date.now()+srvOffset;}
 setInterval(function(){
   if(IS_DISPLAY)return;
   var tN=TRACKS[idx]||{};
-  if((tN.type||'yt')!=='mp3')return;
-  if(!analyser||!audioEl||audioEl.paused)return;
-  var arrN=new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteFrequencyData(arrN);
-  var sumN=0;for(var iN=1;iN<=10;iN++)sumN+=arrN[iN];
-  var eN=Math.min(1,(sumN/10)/255*1.5);
+  var ac=activeAnalyser();var arrN,sumN=0,eN;
+  if(ac){
+    arrN=new Uint8Array(ac.frequencyBinCount);ac.getByteFrequencyData(arrN);
+    for(var iC=1;iC<=10;iC++)sumN+=arrN[iC];eN=Math.min(1,(sumN/10)/255*1.7);
+  } else {
+    if((tN.type||'yt')!=='mp3')return;
+    if(!analyser||!audioEl||audioEl.paused)return;
+    arrN=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(arrN);
+    for(var iN=1;iN<=10;iN++)sumN+=arrN[iN];eN=Math.min(1,(sumN/10)/255*1.5);
+  }
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({type:'nrg',e:Math.round(eN*100)/100})}).catch(function(){});
 },110);
@@ -1964,6 +2035,24 @@ var boardSeen={};
 var LASTBOARD=[];
 function adminOn(){return !IS_DISPLAY&&CFG.adminMode;}
 var dashPrevSet=false,reactCount=0,selfieT=null;
+function fmtT(s){s=Math.max(0,Math.round(s||0));var m=Math.floor(s/60),ss=s%60;return m+':'+(ss<10?'0':'')+ss;}
+function getProg(){
+  var t=TRACKS[idx]||{},ty=t.type||'yt';
+  if(ty==='yt'&&ready&&player&&player.getDuration){return {cur:player.getCurrentTime()||0,dur:player.getDuration()||0};}
+  if(ty==='mp3'&&audioEl&&audioEl.duration){return {cur:audioEl.currentTime||0,dur:audioEl.duration||0};}
+  if(ty==='spotify'){return {cur:spPos/1000,dur:spDur/1000};}
+  return {cur:0,dur:0};
+}
+function updateProgress(){
+  var fill=document.getElementById('dprogfill');if(!fill||IS_DISPLAY)return;
+  var pr=getProg();
+  var pct=pr.dur>0?Math.min(100,pr.cur/pr.dur*100):0;
+  fill.style.width=pct+'%';
+  document.getElementById('dtcur').textContent=fmtT(pr.cur);
+  document.getElementById('dtdur').textContent=pr.dur>0?fmtT(pr.dur):'—';
+  document.getElementById('dtrem').textContent=(pr.dur>0)?('nog '+fmtT(pr.dur-pr.cur)):'';
+}
+setInterval(updateProgress,500);
 function showSelfiePop(file){
   var p=document.getElementById('selfiepop');if(!p)return;
   p.querySelector('img').src=encodeURI(file)+'?t='+Date.now();
