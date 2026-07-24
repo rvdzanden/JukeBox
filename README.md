@@ -25,7 +25,17 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🌈 Milkdrop (Winamp) | De legendarische Winamp-visualizer (Butterchurn) met honderden presets |
 | 🧩 Visual-plugins | Eigen visuals in de map `visuals/` — meegeleverd: Dancing Bot, Stick Figures, Oscilloscoop, Vuurwerk, Sterrenveld, Spectrum bars |
 | 💡 Philips Hue | Lampen kleuren mee per nummer, met flits bij nummerwissel |
+| 🖥️ DJ-controlecentrum | De pc-pagina is een admin-dashboard: mini-preview van de beamer, nu/straks, verzoekwachtrij, bediening — geen zware visuals |
 | 📺 Beeld-modus | Tweede scherm (tv/tablet) toont de visuals gedempt en volgt de pc live |
+| 🎉 Confetti | Knal confetti over beamer en tv, vanaf pc of telefoon |
+| ❤️ Live reacties | Gasten sturen emoji's die groot over het scherm zweven |
+| 🗳️ Stem-verzoeken | Gasten kiezen uit echte zoekresultaten, stemmen op elkaars verzoeken; jij keurt goed of auto |
+| 👎 Skip-stemming | Genoeg unieke tegenstemmen schakelt door |
+| 📣 Naam-shoutout | "Speciaal verzoek van …" groot in beeld bij een goedgekeurd verzoek |
+| 🤳 Selfie-inzendingen | Gasten sturen een selfie (opgeslagen in selfies/), verschijnt als pop-up en in de fotoshow |
+| 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
+| 🔒 Beheer-wachtwoord | Telefoonbediening met wachtwoord (admin.txt); pc = altijd toegang |
+| 🚫 Gasten blokkeren | Lastposten blokkeren op gast-ID/IP (blocklist.txt) |
 | ⚙️ Alles instelbaar | Titel-banner, scrolltekst, feestnaam, formaten, ondertiteling en meer |
 
 ## 🚀 Snel starten
@@ -137,6 +147,7 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | `gifs/` | Feest-GIF's voor funny mode en visuals. GIF's met "cat" in de naam doen mee als dansende kat |
 | `videos/` | Korte filmpjes (mp4/webm); spelen als achtergrond (zonder geluid) bij mp3/Spotify |
 | `fotos/` | Foto's voor de fotoshow |
+| `selfies/` | Door gasten ingestuurde selfies (automatisch in de fotoshow) |
 | `visuals/` | Visual-plugins (.js) die meedraaien in de rotatie; zes stuks meegeleverd, eigen plugins toevoegen kan |
 
 Bestanden toevoegen kan gewoon terwijl de jukebox draait.

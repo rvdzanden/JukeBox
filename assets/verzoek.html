@@ -27,15 +27,48 @@ h2{font-size:20px;margin:0 0 4px}
 #mnaam{width:100%;padding:12px;border-radius:14px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:15px}
 #mgo{width:100%;padding:15px;border-radius:14px;background:var(--accent2);border:0;color:#08312b;font-size:17px;font-weight:800;cursor:pointer;margin-top:2px}
 .emoji{font-size:52px}
+#naam{width:100%;padding:12px;border-radius:14px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:15px;margin-bottom:8px}
+#board{margin-top:10px;text-align:left}
+#board .bi{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid #2a2e3f;border-radius:12px;padding:10px 12px;margin-bottom:7px}
+#board .bi .tt{flex:1;min-width:0}
+#board .bi .t{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#board .bi .a{font-size:11.5px;color:var(--dim)}
+#board .bi button{flex:none;background:var(--accent2);color:#08312b;border:0;border-radius:10px;padding:9px 13px;font-weight:800;font-size:14px;cursor:pointer}
+#board .bi button:disabled{opacity:.5}
+.feat{margin-top:22px;padding-top:16px;border-top:1px solid #2a2e3f}
+#reacts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#reacts button{font-size:30px;background:var(--panel);border:1px solid #2a2e3f;border-radius:14px;padding:9px 14px;cursor:pointer}
+#reacts button:active{background:#232636}
+#skipbtn{width:100%;margin-top:10px;background:#2a1c22;border:1px solid var(--accent);color:var(--accent);border-radius:14px;padding:13px;font-size:15px;font-weight:800;cursor:pointer}
+#selfie{display:none}
+#selfiebtn{width:100%;margin-top:8px;background:var(--panel);border:1px solid #2a2e3f;color:var(--text);border-radius:14px;padding:13px;font-size:15px;font-weight:700;cursor:pointer}
 </style></head><body>
 <div id="wrap">
   <div class="emoji">🎤🎶</div>
   <h1>Verzoeknummer</h1>
   <p>Zet je favoriete plaat op de beamer! Typ de <b>artiest en titel</b>, kies het juiste nummer uit de lijst, en stuur het in.</p>
+  <input id="naam" placeholder="Je naam (voor de shoutout, mag leeg)" maxlength="40">
   <input id="in" placeholder="bijv. Queen - Don't Stop Me Now">
   <button id="go">🔍 Zoeken</button>
   <div id="res"></div>
   <div id="zres"></div>
+  <div id="board"></div>
+  <div class="feat" id="reactsec" style="display:none">
+    <h2>❤️ Stuur een reactie</h2>
+    <div id="reacts">
+      <button data-e="🔥">🔥</button><button data-e="❤️">❤️</button><button data-e="😂">😂</button>
+      <button data-e="🙌">🙌</button><button data-e="🕺">🕺</button><button data-e="🎉">🎉</button>
+      <button data-e="😍">😍</button><button data-e="👏">👏</button>
+    </div>
+  </div>
+  <div class="feat" id="skipsec" style="display:none">
+    <button id="skipbtn">👎 Stem om dit nummer te skippen</button>
+  </div>
+  <div class="feat" id="selfiesec" style="display:none">
+    <h2>🤳 Selfie op de fotoshow</h2>
+    <button id="selfiebtn">📸 Kies of maak een foto</button>
+    <input id="selfie" type="file" accept="image/*" capture="user">
+  </div>
   <hr>
   <h2>💬 Berichtje op het scherm</h2>
   <p>Zet een groet, felicitatie of gekke boodschap groot op de beamer!</p>
@@ -48,13 +81,45 @@ var pend={};
 function parseYt(sv){var m=sv.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);return m?m[1]:null;}
 function parseSp(sv){var m=sv.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]{22})/)||sv.match(/spotify:track:([A-Za-z0-9]{22})/);return m?m[1]:null;}
 function res(msg,ok){var e=document.getElementById('res');e.textContent=msg;e.className=ok?'ok':'nee';}
-function send(track){
-  var reqId=String(Date.now())+Math.random();
-  pend[reqId]={kind:'song',title:track.title};
-  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'request',reqId:reqId,track:track})}).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
-  setTimeout(function(){if(pend[reqId]){res('Geen reactie van de jukebox…',false);delete pend[reqId];}},8000);
+var CID=(function(){try{var c=localStorage.getItem('lola_cid');if(!c){c='g'+Date.now()+Math.random();localStorage.setItem('lola_cid',c);}return c;}catch(e){return 'g'+Math.random();}})();
+(function(){try{var el=document.getElementById('naam');var nm=localStorage.getItem('lola_naam');if(nm)el.value=nm;el.addEventListener('input',function(){try{localStorage.setItem('lola_naam',el.value);}catch(e){}});}catch(e){}})();
+var skipVoted={};try{JSON.parse(localStorage.getItem('lola_skipvoted')||'[]').forEach(function(x){skipVoted[x]=1;});}catch(e){}
+var curPlayId='';
+function syncSkipBtn(){
+  var b=document.getElementById('skipbtn');if(!b)return;
+  if(curPlayId&&skipVoted[curPlayId]){b.disabled=true;b.textContent='👎 Je stem is geteld';b.style.opacity='.55';}
+  else{b.disabled=false;b.textContent='👎 Stem om dit nummer te skippen';b.style.opacity='';}
 }
+function chkBlock(r){
+  if(r&&r.json)return r.json().then(function(j){if(j&&j.blocked){res('Je bent geblokkeerd door de DJ 🚫',false);return true;}return false;});
+  return Promise.resolve(false);
+}
+function send(track){
+  var name=(document.getElementById('naam').value||'').trim().slice(0,40);
+  fetch('reqsubmit',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({track:track,name:name,cid:CID})})
+    .then(function(r){return r.json()}).then(function(j){
+      if(j&&j.blocked){res('Je bent geblokkeerd door de DJ 🚫',false);return;}
+      res('"'+track.title+'" staat in de stemlijst! Laat vrienden stemmen 👇',true);
+      document.getElementById('zres').style.display='none';
+    }).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
+}
+function renderBoard(board){
+  var box=document.getElementById('board');box.innerHTML='';
+  var sorted=(board||[]).slice().sort(function(a,b){return (b.votes||0)-(a.votes||0);});
+  if(!sorted.length)return;
+  var h=document.createElement('div');h.style.cssText='font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:1.2px;font-weight:800;margin:6px 2px';
+  h.textContent='🎶 Stem mee op de wachtrij';box.appendChild(h);
+  sorted.forEach(function(it){
+    var t;try{t=(typeof it.track==='string')?JSON.parse(it.track):it.track;}catch(e){t={title:'?'};}
+    var d=document.createElement('div');d.className='bi';
+    d.innerHTML='<div class="tt"><div class="t">'+esc(t.title||'')+'</div><div class="a">'+(it.votes||1)+' stem'+((it.votes||1)>1?'men':'')+(it.name?' · '+esc(it.name):'')+'</div></div>';
+    var b=document.createElement('button');b.textContent='▲ '+(it.votes||1);
+    b.onclick=function(){b.disabled=true;fetch('reqvote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ID:it.id,Cid:CID})}).catch(function(){});};
+    d.appendChild(b);box.appendChild(d);
+  });
+}
+function esc(x){return (x||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function showResults(yt,sp){
   var box=document.getElementById('zres');
   box.innerHTML='';box.style.display='block';
@@ -122,13 +187,52 @@ document.getElementById('mgo').onclick=function(){
   document.getElementById('mgo').disabled=true;
   setTimeout(function(){document.getElementById('mgo').disabled=false;},2500);
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'gmsg',reqId:reqId,name:name,msg:msg})}).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
+    body:JSON.stringify({type:'gmsg',reqId:reqId,name:name,msg:msg,cid:CID})}).catch(function(){res('Versturen mislukt — zelfde wifi?',false);});
   document.getElementById('mtxt').value='';
   setTimeout(function(){if(pend[reqId]){res('Geen reactie van de jukebox…',false);delete pend[reqId];}},8000);
 };
+function applyGuestCfg(c){
+  document.getElementById('reactsec').style.display=c.reactions?'block':'none';
+  document.getElementById('skipsec').style.display=c.skipVote?'block':'none';
+  document.getElementById('selfiesec').style.display=c.guestPhoto?'block':'none';
+}
+document.querySelectorAll('#reacts button').forEach(function(b){
+  b.onclick=function(){fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'reaction',emoji:b.dataset.e,cid:CID})}).then(chkBlock).catch(function(){});};
+});
+document.getElementById('skipbtn').onclick=function(){
+  if(curPlayId&&skipVoted[curPlayId])return;
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'downvote',cid:CID})}).then(chkBlock).catch(function(){});
+  if(curPlayId){skipVoted[curPlayId]=1;try{localStorage.setItem('lola_skipvoted',JSON.stringify(Object.keys(skipVoted)));}catch(e){}}
+  syncSkipBtn();
+  res('Je skip-stem is verstuurd 👎',true);
+};
+document.getElementById('selfiebtn').onclick=function(){document.getElementById('selfie').click();};
+document.getElementById('selfie').addEventListener('change',function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  res('Foto versturen…',true);
+  var rd=new FileReader();
+  rd.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var mx=1280,sc=Math.min(1,mx/Math.max(img.width,img.height));
+      var cv=document.createElement('canvas');cv.width=img.width*sc;cv.height=img.height*sc;
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      var data=cv.toDataURL('image/jpeg',0.82);
+      fetch('photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:data})})
+        .then(function(){res('Je foto komt zo voorbij op het scherm! 📸',true);})
+        .catch(function(){res('Foto versturen mislukt',false);});
+    };
+    img.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+  this.value='';
+});
 var es=new EventSource('events');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
+  if(m.type==='cfgstate'&&m.cfg){applyGuestCfg(m.cfg);return;}
+  if(m.type==='reqboard'){renderBoard(m.board);return;}
+  if(m.type==='state'){curPlayId=m.id;syncSkipBtn();return;}
   if(m.type==='reqresult'&&pend[m.reqId]){
     var p=pend[m.reqId];delete pend[m.reqId];
     if(p.kind==='msg')res(m.ok?'Je bericht verschijnt zo op het scherm! 💬':'Berichtjes staan momenteel uit 😢',m.ok);
@@ -137,4 +241,6 @@ es.onmessage=function(ev){
     else res('Verzoeknummers staan momenteel uit 😢',false);
   }
 };
+fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'cmd',action:'getcfg'})}).catch(function(){});
+fetch('reqboard').then(function(r){return r.json()}).then(function(b){renderBoard(b);}).catch(function(){});
 </script></body></html>

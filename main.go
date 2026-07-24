@@ -23,6 +23,20 @@ import (
 var root string
 var saveMu sync.Mutex
 
+type reqItem struct {
+	ID      string          `json:"id"`
+	Track   json.RawMessage `json:"track"`
+	Name    string          `json:"name"`
+	Votes   int             `json:"votes"`
+	Cid     string          `json:"cid"`
+	IP      string          `json:"ip"`
+	voters  map[string]bool
+}
+var reqMu sync.Mutex
+var reqBoard = []*reqItem{}
+var blockMu sync.Mutex
+var blocked = map[string]bool{}
+
 //go:embed assets/index.html
 var embIndex []byte
 
@@ -32,6 +46,77 @@ var embRemote []byte
 //go:embed assets/verzoek.html
 var embVerzoek []byte
 
+func clientIP(r *http.Request) string {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return h
+}
+func isLoopback(r *http.Request) bool {
+	ip := net.ParseIP(clientIP(r))
+	return ip != nil && ip.IsLoopback()
+}
+func adminPass() string {
+	b, err := os.ReadFile(filepath.Join(root, "admin.txt"))
+	if err != nil {
+		return ""
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, "#") {
+			return l
+		}
+	}
+	return ""
+}
+func isAdmin(r *http.Request) bool {
+	pw := adminPass()
+	if pw == "" {
+		return true
+	}
+	if isLoopback(r) {
+		return true
+	}
+	return r.Header.Get("X-Admin") == pw
+}
+func loadBlocked() {
+	blockMu.Lock()
+	defer blockMu.Unlock()
+	blocked = map[string]bool{}
+	if b, err := os.ReadFile(filepath.Join(root, "blocklist.txt")); err == nil {
+		for _, l := range strings.Split(string(b), "\n") {
+			l = strings.TrimSpace(l)
+			if l != "" && !strings.HasPrefix(l, "#") {
+				blocked[l] = true
+			}
+		}
+	}
+}
+func isBlockedKey(keys ...string) bool {
+	blockMu.Lock()
+	defer blockMu.Unlock()
+	for _, k := range keys {
+		if k != "" && blocked[k] {
+			return true
+		}
+	}
+	return false
+}
+func addBlock(keys ...string) {
+	blockMu.Lock()
+	for _, k := range keys {
+		if k != "" {
+			blocked[k] = true
+		}
+	}
+	var lines []string
+	for k := range blocked {
+		lines = append(lines, k)
+	}
+	blockMu.Unlock()
+	os.WriteFile(filepath.Join(root, "blocklist.txt"), []byte(strings.Join(lines, "\n")+"\n"), 0644)
+}
 func ensureFile(name string, data []byte) {
 	p := filepath.Join(root, name)
 	if _, err := os.Stat(p); os.IsNotExist(err) {
@@ -52,12 +137,15 @@ func bootstrap() {
 	ensureFile("remote.html", embRemote)
 	ensureFile("verzoek.html", embVerzoek)
 	ensureFile("tracks.json", []byte("[]"))
+	ensureFile("admin.txt", []byte("# Wachtwoord voor het beheer (telefoonbediening).\r\n# Laat leeg = geen wachtwoord. Zet hieronder je wachtwoord op een eigen regel:\r\n"))
+	ensureFile("blocklist.txt", []byte("# Geblokkeerde gast-ID's en IP-adressen (1 per regel). Beheerd via de bediening.\r\n"))
 	ensureFile("spotify-api.txt", []byte("# Spotify-zoeken (optioneel): maak een gratis app op https://developer.spotify.com/dashboard\r\n# en zet hieronder je Client ID en Client Secret, gescheiden door een dubbele punt:\r\n# abc123...:def456...\r\n"))
 	ensureFile("teksten.txt", []byte("\xF0\x9F\x8E\x89 FEESTJE!!! \xF0\x9F\x8E\x89\r\n\xF0\x9F\x92\x83 Proficiat {naam}! \xF0\x9F\x95\xBA\r\n\xF0\x9F\xAA\xA9 Dansen alsof niemand kijkt! \xF0\x9F\xAA\xA9\r\n\xF0\x9F\x91\x91 {naam} is vandaag de baas! \xF0\x9F\x91\x91\r\n\xF0\x9F\x94\xA5 Deze DJ draait de pannen van het dak! \xF0\x9F\x94\xA5"))
 	ensureDir("gifs", "Leg hier feest-GIF's neer (.gif/.webp/.png). Funny mode laat ze door het beeld zweven; GIF's met 'cat' in de naam doen mee als dansende kat.")
 	ensureDir("muziek", "Leg hier je eigen mp3's (of m4a/ogg/flac). Naamgeving 'Artiest - Titel.mp3' wordt herkend. Toevoegen via de knop in de playlist.")
 	ensureDir("videos", "Leg hier korte feest-filmpjes (mp4/webm). Tijdens mp3- en Spotify-nummers speelt er willekeurig eentje (zonder geluid) als achtergrond.")
 	ensureDir("fotos", "Leg hier grappige foto's (jpg/png/webp). Zet 'Fotoshow' aan in de instellingen van de speler.")
+	ensureDir("selfies", "Hier worden de selfies opgeslagen die gasten via de verzoekpagina insturen. Ze verschijnen automatisch in de fotoshow.")
 	ensureDir("visuals", "Visual-plugins (zoals Winamp!): elk .js-bestand hier wordt geladen en doet mee in de visual-rotatie bij mp3/Spotify.\r\n\r\nEen plugin registreert zich zo:\r\n\r\nregisterVisual({\r\n  name: 'Mijn visual',\r\n  start: function(el, api){ /* teken in element el */ },\r\n  stop: function(){ /* opruimen */ }\r\n});\r\n\r\napi.analyser() geeft een Web Audio AnalyserNode (echte audio bij mp3, anders null).\r\napi.energy() geeft 0..1 beat-energie (werkt altijd).\r\nZie voorbeeld-spectrum.js voor een compleet voorbeeld.")
 	ensureFile("visuals/voorbeeld-spectrum.js", []byte(`registerVisual({
   name: 'Spectrum bars',
@@ -242,6 +330,7 @@ func main() {
 	exe, _ := os.Executable()
 	root = filepath.Dir(exe)
 	bootstrap()
+	loadBlocked()
 
 	mux := http.NewServeMux()
 
@@ -295,9 +384,24 @@ func main() {
 			return
 		}
 		body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-		var chk interface{}
-		if json.Unmarshal(body, &chk) != nil {
+		var msg map[string]interface{}
+		if json.Unmarshal(body, &msg) != nil {
 			http.Error(w, "bad json", 400)
+			return
+		}
+		mtype, _ := msg["type"].(string)
+		maction, _ := msg["action"].(string)
+		guestSafe := map[string]bool{"reaction": true, "downvote": true, "gmsg": true, "getcfg": true, "request": true}
+		// gasten mogen ook 'cmd' met action 'getcfg' (instellingen opvragen)
+		guestCmd := mtype == "cmd" && maction == "getcfg"
+		if guestSafe[mtype] || guestCmd {
+			cid, _ := msg["cid"].(string)
+			if isBlockedKey(cid, clientIP(r)) {
+				jsonOut(w, map[string]interface{}{"ok": false, "blocked": true})
+				return
+			}
+		} else if !isAdmin(r) {
+			http.Error(w, "auth required", 403)
 			return
 		}
 		trimmed := strings.TrimSpace(string(body))
@@ -422,6 +526,128 @@ func main() {
 		}
 		jsonOut(w, out)
 	})
+	broadcastBoard := func() {
+		reqMu.Lock()
+		b, _ := json.Marshal(reqBoard)
+		reqMu.Unlock()
+		broadcast(`{"type":"reqboard","board":` + string(b) + `}`)
+	}
+	mux.HandleFunc("/needauth", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, map[string]interface{}{"protected": adminPass() != ""})
+	})
+	mux.HandleFunc("/adminauth", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Pw string }
+		json.NewDecoder(r.Body).Decode(&in)
+		pw := adminPass()
+		jsonOut(w, map[string]interface{}{"ok": pw == "" || in.Pw == pw})
+	})
+	mux.HandleFunc("/block", func(w http.ResponseWriter, r *http.Request) {
+		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		var in struct{ Cid, IP string }
+		json.NewDecoder(r.Body).Decode(&in)
+		addBlock(in.Cid, in.IP)
+		jsonOut(w, map[string]interface{}{"ok": true})
+	})
+	mux.HandleFunc("/reqboard", func(w http.ResponseWriter, r *http.Request) {
+		reqMu.Lock()
+		defer reqMu.Unlock()
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		json.NewEncoder(w).Encode(reqBoard)
+	})
+	mux.HandleFunc("/reqsubmit", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Track json.RawMessage `json:"track"`
+			Name  string          `json:"name"`
+			Cid   string          `json:"cid"`
+		}
+		if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Track) == 0 {
+			http.Error(w, "bad", 400)
+			return
+		}
+		if isBlockedKey(in.Cid, clientIP(r)) {
+			jsonOut(w, map[string]interface{}{"ok": false, "blocked": true})
+			return
+		}
+		id := fmt.Sprintf("%d", time.Now().UnixNano())
+		reqMu.Lock()
+		reqBoard = append(reqBoard, &reqItem{ID: id, Track: in.Track, Name: in.Name, Votes: 1, Cid: in.Cid, IP: clientIP(r), voters: map[string]bool{in.Cid: true}})
+		reqMu.Unlock()
+		broadcastBoard()
+		jsonOut(w, map[string]interface{}{"ok": true, "id": id})
+	})
+	mux.HandleFunc("/reqvote", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ ID, Cid string }
+		json.NewDecoder(r.Body).Decode(&in)
+		if isBlockedKey(in.Cid, clientIP(r)) {
+			jsonOut(w, map[string]interface{}{"ok": false, "blocked": true})
+			return
+		}
+		reqMu.Lock()
+		for _, it := range reqBoard {
+			if it.ID == in.ID {
+				if it.voters == nil {
+					it.voters = map[string]bool{}
+				}
+				if !it.voters[in.Cid] {
+					it.voters[in.Cid] = true
+					it.Votes++
+				}
+				break
+			}
+		}
+		reqMu.Unlock()
+		broadcastBoard()
+		jsonOut(w, map[string]interface{}{"ok": true})
+	})
+	mux.HandleFunc("/reqremove", func(w http.ResponseWriter, r *http.Request) {
+		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		var in struct{ ID string }
+		json.NewDecoder(r.Body).Decode(&in)
+		reqMu.Lock()
+		out := reqBoard[:0]
+		for _, it := range reqBoard {
+			if it.ID != in.ID {
+				out = append(out, it)
+			}
+		}
+		reqBoard = out
+		reqMu.Unlock()
+		broadcastBoard()
+		jsonOut(w, map[string]interface{}{"ok": true})
+	})
+	mux.HandleFunc("/photo", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "POST", 405)
+			return
+		}
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+		var in struct {
+			Data string
+			Cid  string
+		}
+		if json.Unmarshal(body, &in) != nil {
+			http.Error(w, "bad", 400)
+			return
+		}
+		if isBlockedKey(in.Cid, clientIP(r)) {
+			jsonOut(w, map[string]interface{}{"ok": false, "blocked": true})
+			return
+		}
+		d := in.Data
+		if i := strings.Index(d, ","); strings.HasPrefix(d, "data:") && i > 0 {
+			d = d[i+1:]
+		}
+		raw, err := base64.StdEncoding.DecodeString(d)
+		if err != nil || len(raw) < 100 {
+			http.Error(w, "bad image", 400)
+			return
+		}
+		os.MkdirAll(filepath.Join(root, "selfies"), 0755)
+		name := fmt.Sprintf("selfie-%d.jpg", time.Now().UnixNano())
+		os.WriteFile(filepath.Join(root, "selfies", name), raw, 0644)
+		broadcast(`{"type":"newphoto","file":"selfies/` + name + `"}`)
+		jsonOut(w, map[string]interface{}{"ok": true})
+	})
 	mux.HandleFunc("/now", func(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]interface{}{"t": time.Now().UnixMilli()})
 	})
@@ -438,6 +664,7 @@ func main() {
 		jsonOut(w, out)
 	})
 	mux.HandleFunc("/funnysave", func(w http.ResponseWriter, r *http.Request) {
+		if !isAdmin(r) { http.Error(w, "auth", 403); return }
 		if r.Method != "POST" {
 			http.Error(w, "POST only", 405)
 			return
@@ -476,9 +703,15 @@ func main() {
 	})
 	mux.HandleFunc("/resolve", handleResolve)
 	mux.HandleFunc("/oembed", handleOembed)
-	mux.HandleFunc("/save", handleSave)
+	mux.HandleFunc("/save", func(w http.ResponseWriter, r *http.Request) {
+		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		handleSave(w, r)
+	})
 	mux.HandleFunc("/huediscover", handleHueDiscover)
-	mux.HandleFunc("/hue", handleHue)
+	mux.HandleFunc("/hue", func(w http.ResponseWriter, r *http.Request) {
+		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		handleHue(w, r)
+	})
 	dirList := func(sub string, exts []string) []string {
 		out := []string{}
 		entries, err := os.ReadDir(filepath.Join(root, sub))
@@ -511,7 +744,10 @@ func main() {
 		jsonOut(w, dirList("visuals", []string{".js"}))
 	})
 	mux.HandleFunc("/fotolist", func(w http.ResponseWriter, r *http.Request) {
-		jsonOut(w, dirList("fotos", []string{".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}))
+		exts := []string{".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+		out := dirList("fotos", exts)
+		out = append(out, dirList("selfies", exts)...)
+		jsonOut(w, out)
 	})
 	mux.HandleFunc("/spoembed", func(w http.ResponseWriter, r *http.Request) {
 		id := r.URL.Query().Get("id")

@@ -67,9 +67,25 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
 .sw2 input:checked+i{background:var(--accent)}
 .sw2 input:checked+i:before{transform:translateX(20px)}
 .plugchip{font-size:12px;display:flex;align-items:center;gap:5px;background:var(--panel);border:1px solid #2a2e3f;border-radius:9px;padding:7px 10px}
+#lock{position:fixed;inset:0;background:#0c0d12;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+#lock h2{font-size:24px;margin:0 0 6px}
+#lock p{color:var(--dim);font-size:14px;max-width:320px}
+#lockpw{width:100%;max-width:280px;margin:16px 0 10px;padding:14px;border-radius:12px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:17px;text-align:center}
+#lockbtn{width:100%;max-width:280px;padding:14px;border-radius:12px;background:var(--accent);border:0;color:#fff;font-weight:800;font-size:16px;cursor:pointer}
+#lockerr{color:#ff8080;font-size:13px;min-height:18px;margin-top:8px}
+.pi .blk{background:transparent;border:0;color:var(--dim);font-size:15px;padding:6px 8px;cursor:pointer}
+.pi .blk:active{color:#ff8080}
 </style></head><body>
+<div id="lock">
+  <h2>🔒 Beheer</h2>
+  <p>Deze bediening is met een wachtwoord beveiligd. Vul het in om verder te gaan.</p>
+  <input id="lockpw" type="password" placeholder="Wachtwoord" autocomplete="current-password">
+  <button id="lockbtn">Ontgrendelen</button>
+  <div id="lockerr"></div>
+</div>
 <div id="wrap">
   <div id="now"><div class="lbl">Nu op de beamer</div><div id="nowt">—</div><div id="nowa"></div></div>
+  <button id="confbtn" style="width:100%;margin-bottom:10px;background:linear-gradient(90deg,var(--accent),var(--accent2));border:0;color:#fff;font-weight:800;border-radius:14px;padding:13px;font-size:15px;cursor:pointer">🎉 Confetti afvuren</button>
   <div id="pend"></div>
   <div id="ctrl">
     <button class="b" id="bPrev">⏮</button>
@@ -102,7 +118,33 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
   <div id="cfgbody"></div>
 </div>
 <script>
-var TRACKS=[],curId=null,togState={},PEND=[],CFG={},PLUGNAMES=[],HUELIGHTS=0;
+var ADMINPW='';try{ADMINPW=localStorage.getItem('lola_admin')||'';}catch(e){}
+var _fetch=window.fetch;
+window.fetch=function(u,o){o=o||{};o.headers=o.headers||{};if(ADMINPW)o.headers['X-Admin']=ADMINPW;return _fetch(u,o);};
+function unlock(pw,cb){
+  _fetch('adminauth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Pw:pw})})
+   .then(function(r){return r.json()}).then(function(j){cb(!!(j&&j.ok));}).catch(function(){cb(false);});
+}
+function initAuth(){
+  _fetch('needauth').then(function(r){return r.json()}).then(function(j){
+    if(!j||!j.protected)return;
+    if(ADMINPW){unlock(ADMINPW,function(ok){if(!ok){ADMINPW='';showLock();}});return;}
+    showLock();
+  }).catch(function(){});
+}
+function showLock(){
+  var l=document.getElementById('lock');l.style.display='flex';
+  var pw=document.getElementById('lockpw');pw.focus();
+  document.getElementById('lockbtn').onclick=function(){
+    var v=pw.value;
+    unlock(v,function(ok){
+      if(ok){ADMINPW=v;try{localStorage.setItem('lola_admin',v);}catch(e){}l.style.display='none';cmd('getcfg');load();}
+      else{document.getElementById('lockerr').textContent='Onjuist wachtwoord';}
+    });
+  };
+  pw.addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('lockbtn').onclick();});
+}
+var TRACKS=[],curId=null,togState={},PEND=[],CFG={},PLUGNAMES=[],HUELIGHTS=0,BOARD=[],boardCount=0;
 function setCfg(k,v){
   CFG[k]=v;
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -110,7 +152,9 @@ function setCfg(k,v){
 }
 var CFGSPEC=[
  {h:'Algemeen'},
+ {k:'adminMode',t:'🎛️ Admin-dashboard op de pc',d:'Aan = de pc toont een overzicht i.p.v. de volle visuals; de show draait op /display (beamer).',type:'bool'},
  {k:'partyName',t:'Feestnaam',d:'Werkt door in de titel en teksten. Leeg = "Party JukeBox!". Gebruik {naam} in je scrolltekst.',type:'text',ph:'bijv. Lola'},
+ {k:'pubUrl',t:'🌍 Openbare URL (extern)',d:'Publiek adres voor de QR-code als gasten van buiten je wifi verbinden. Leeg = lokaal adres.',type:'text',ph:'https://mijnfeest.example.com'},
  {h:'In beeld'},
  {k:'banner',t:'Titel groot in beeld',d:'Toont artiest + titel bij elk nieuw nummer.',type:'bool',
    extra:[{k:'bannerSec',t:'Zichtbaar (sec)',type:'num',min:3,max:120}]},
@@ -121,6 +165,8 @@ var CFGSPEC=[
    extra:[{k:'funSize',t:'Formaat',type:'rng',min:50,max:250,step:10,unit:'%'},
           {k:'funGifPct',t:"Aandeel GIF's",type:'rng',min:0,max:100,step:5,unit:'%'}]},
  {k:'qrShow',t:'🔳 QR-code in beeld',d:'Scanbare link naar de gastenpagina (rechtsonder).',type:'bool'},
+ {h:'Auto-DJ'},
+ {k:'autoDJ',t:'🎧 Auto-DJ',d:'Loopt de lijst leeg, dan zoekt de jukebox zelf verwante nummers bij.',type:'bool'},
  {h:'Visuals bij mp3 en Spotify'},
  {k:'cat',t:'🐱 Dansende kat',d:'Danst op de beat.',type:'bool',
    extra:[{k:'catSize',t:'Formaat',type:'rng',min:60,max:220,step:10,unit:'%'}]},
@@ -135,7 +181,12 @@ var CFGSPEC=[
  {k:'cc',t:'Ondertiteling (CC)',d:'Uit = ondertiteling onderdrukken.',type:'bool'},
  {h:'Gasten'},
  {k:'requests',t:'🎤 Verzoeknummers',d:'Gasten kunnen nummers insturen via de verzoekpagina.',type:'bool'},
- {k:'reqAuto',t:'⚡ Automatisch toevoegen',d:'Uit = jij keurt elk verzoek hierboven goed.',type:'bool'},
+ {k:'reqAuto',t:'⚡ Automatisch toevoegen',d:'Uit = jij keurt elk verzoek hierboven goed. Aan = verzoeken gaan direct de lijst in.',type:'bool'},
+ {k:'noRepeat',t:'🚫 Geen herhaling',d:'Waarschuwt/weert nummers die al gedraaid zijn of al in de lijst staan.',type:'bool'},
+ {k:'reactions',t:'❤️ Live reacties',d:'Gasten kunnen emoji naar het scherm sturen.',type:'bool'},
+ {k:'skipVote',t:'👎 Skip-stemming',d:'Genoeg tegenstemmen van gasten schakelt door.',type:'bool',
+   extra:[{k:'skipVoteNum',t:'Stemmen nodig',type:'num',min:2,max:20}]},
+ {k:'guestPhoto',t:'🤳 Foto-inzendingen',d:'Gasten sturen een selfie in voor de fotoshow.',type:'bool'},
  {k:'guestMsg',t:'💬 Berichtjes',d:'Gastberichten verschijnen onderin het scherm.',type:'bool'},
  {h:'Verlichting'},
  {k:'hueOn',t:'💡 Philips Hue lichtshow',d:'Koppelen doe je eenmalig op de pc.',type:'bool',hue:true,
@@ -240,6 +291,41 @@ function buildCfg(){
       d.appendChild(pw);
     }
     b.appendChild(d);
+  });
+}
+function renderBoard(){
+  var box=document.getElementById('pend');
+  if(!BOARD.length){box.style.display='none';box.innerHTML='';return;}
+  box.style.display='block';box.innerHTML='';
+  var sorted=BOARD.slice().sort(function(a,b){return (b.votes||0)-(a.votes||0);});
+  var h=document.createElement('div');h.className='hd';
+  h.textContent='🎤 '+sorted.length+' verzoek'+(sorted.length>1?'en':'')+' — meest gewild bovenaan';
+  box.appendChild(h);
+  sorted.forEach(function(it){
+    var t;try{t=(typeof it.track==='string')?JSON.parse(it.track):it.track;}catch(e){t={title:'?'};}
+    var type=(t.type||'yt');var ic=type==='spotify'?'🟢':'▶';
+    var d=document.createElement('div');d.className='pi';
+    d.innerHTML='<div class="tt"><div class="t">'+esc(t.title||'')+'</div><div class="a">'+ic+' '+(it.votes||1)+' stem'+((it.votes||1)>1?'men':'')+(it.name?' · '+esc(it.name):'')+(t.artist?' · '+esc(t.artist):'')+'</div></div>';
+    var ok=document.createElement('button');ok.className='ok';ok.textContent='✓';
+    ok.onclick=function(){
+      if(it.name)t.reqBy=it.name;
+      fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'approved',track:t})}).catch(function(){});
+      fetch('reqremove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ID:it.id})}).catch(function(){});
+      stat('Toegevoegd ✔');
+    };
+    if(it.cid||it.ip){
+      var blk=document.createElement('button');blk.className='blk';blk.textContent='🚫';blk.title='Blokkeer deze gast';
+      blk.onclick=function(){
+        if(!confirm('Deze gast blokkeren? Ze kunnen dan niets meer insturen.'))return;
+        fetch('block',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Cid:it.cid||'',IP:it.ip||''})}).catch(function(){});
+        fetch('reqremove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ID:it.id})}).catch(function(){});
+        stat('Gast geblokkeerd 🚫');
+      };
+      d.appendChild(blk);
+    }
+    var no=document.createElement('button');no.className='no';no.textContent='✕';
+    no.onclick=function(){fetch('reqremove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ID:it.id})}).catch(function(){});stat('Geweigerd');};
+    d.appendChild(ok);d.appendChild(no);box.appendChild(d);
   });
 }
 function renderPend(){
@@ -386,6 +472,9 @@ function doSearch(){
   });
 }
 document.getElementById('srchbtn').onclick=doSearch;
+document.getElementById('confbtn').onclick=function(){cmd('confetti');stat('🎉 Confetti!');};
+initAuth();
+fetch('reqboard').then(function(r){return r.json()}).then(function(b){BOARD=b||[];boardCount=BOARD.length;renderBoard();}).catch(function(){});
 document.getElementById('cfgbtn').onclick=function(){
   cmd('getcfg');
   document.getElementById('cfgsheet').classList.add('open');
@@ -406,9 +495,10 @@ document.querySelectorAll('.tog').forEach(function(el){
 var es=new EventSource('events');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
-  if(m.type==='pending'&&m.track){
-    PEND.push(m.track);renderPend();
-    try{if(navigator.vibrate)navigator.vibrate(120);}catch(e){}
+  if(m.type==='reqboard'){
+    BOARD=m.board||[];
+    if(BOARD.length>boardCount){try{if(navigator.vibrate)navigator.vibrate(120);}catch(e){}}
+    boardCount=BOARD.length;renderBoard();
     return;
   }
   if(m.type==='cfgstate'){
