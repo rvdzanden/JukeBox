@@ -35,7 +35,9 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🤳 Selfie-inzendingen | Gasten sturen een selfie (opgeslagen in selfies/), verschijnt als pop-up en in de fotoshow |
 | 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
 | 🎙️ Virtuele DJ | Spraak-DJ die nummers aankondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
-| 🎚️ Audio-reactief | Vangt de uitgaande audio op (tab/systeem of mic) zodat álle visuals op de echte muziek meelopen — ook YouTube en Spotify |
+| 🔊 Systeem-audio (app) | De .exe luistert zélf naar het Windows-systeemgeluid (WASAPI-loopback) en laat álle visuals op de échte muziek meelopen — ook YouTube en Spotify — **zonder** tab/scherm te delen en zonder toestemmingsvenster |
+| 🎚️ Audio-reactief (browser) | Alternatief zonder de native processor: vangt de uitgaande audio op via tab-/schermdeling of mic |
+| 🎛️ BPM-meter | Op het admin-dashboard: live niveaubalk, beat-flits, gedetecteerde BPM én de actieve audio-bron — zo zie je meteen of het geluid echt binnenkomt |
 | ⏱️ Voortgang | Voortgangsbalk met verstreken/resterende tijd en totale duur op het dashboard |
 | 🔒 Beheer-wachtwoord | Telefoonbediening met wachtwoord (admin.txt); pc = altijd toegang |
 | 🚫 Gasten blokkeren | Lastposten blokkeren op gast-ID/IP (blocklist.txt) |
@@ -165,11 +167,14 @@ Bestanden toevoegen kan gewoon terwijl de jukebox draait.
 
 ## 🔧 Zelf bouwen
 
-Vereist [Go](https://go.dev) 1.21+:
+Vereist [Go](https://go.dev) 1.21+. Het project gebruikt Go-modules (`go.mod`), dus bouw met `.` (niet `main.go`):
 
 ```bash
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o Jukebox.exe main.go
+go mod download
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o Jukebox.exe .
 ```
+
+De native systeem-audio-processor (`audio_windows.go`, WASAPI-loopback via `github.com/moutend/go-wca`) compileert mee zonder cgo. Op niet-Windows valt hij terug op een lege stub (`audio_other.go`), zodat het project overal bouwt.
 
 De drie HTML-pagina's in `assets/` worden in de .exe ge-embed en bij de eerste start uitgepakt (bestaande bestanden worden nooit overschreven — een los `index.html` naast de .exe heeft dus voorrang, handig voor eigen aanpassingen).
 

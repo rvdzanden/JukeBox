@@ -147,6 +147,19 @@
 #dprogwrap{margin-top:14px}
 #dprogbar{height:7px;background:#2a2e3f;border-radius:5px;overflow:hidden}
 #dprogfill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .45s linear}
+#dbpm{margin-top:16px;display:flex;align-items:center;gap:16px;background:#0f1119;border:1px solid #2a2e3f;border-radius:12px;padding:12px 16px}
+#dbpm.nolive{opacity:.55}
+#dbpm .bpmL{display:flex;flex-direction:column;align-items:center;line-height:1;min-width:82px}
+#dbpm .bpmL span{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--accent2)}
+#dbpm.nolive .bpmL span{color:var(--dim)}
+#dbpm .bpmL small{font-size:11px;letter-spacing:2px;color:var(--dim);margin-top:3px}
+#dbpm .bpmR{flex:1;min-width:0}
+#dbpm .bpmMeta{font-size:12.5px;color:var(--dim);margin-bottom:8px}
+#dbpm .bpmMeta b{color:#fff}
+#bpmDot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--accent2);vertical-align:middle;margin-right:6px;box-shadow:0 0 12px var(--accent2);opacity:.25}
+#dbpm.nolive #bpmDot{background:var(--dim);box-shadow:none}
+#dbpm .bpmBar{height:12px;background:#2a2e3f;border-radius:7px;overflow:hidden}
+#bpmlvl{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:7px;transition:width .06s linear}
 #dtime{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-top:5px;font-variant-numeric:tabular-nums}
 #dtime #dtrem{color:var(--accent2)}
 #dash .ctrl{display:flex;gap:8px;flex-wrap:wrap}
@@ -339,6 +352,13 @@
           <div class="nx" id="dnpNext"></div>
           <div id="dprogwrap"><div id="dprogbar"><div id="dprogfill"></div></div>
             <div id="dtime"><span id="dtcur">0:00</span><span id="dtrem"></span><span id="dtdur">0:00</span></div></div>
+          <div id="dbpm" title="Bewijs dat de audio echt binnenkomt: de balk beweegt met het geluid, het bolletje knippert op de beat en het getal toont de BPM.">
+            <div class="bpmL"><span id="bpmVal">--</span><small>BPM</small></div>
+            <div class="bpmR">
+              <div class="bpmMeta"><span id="bpmDot"></span> audio-bron: <b id="bpmSrc">—</b></div>
+              <div class="bpmBar"><div id="bpmlvl"></div></div>
+            </div>
+          </div>
           <div class="ctrl" style="margin-top:14px">
             <button id="dPrev">⏮</button>
             <button class="main" id="dPlay">⏸</button>
@@ -509,6 +529,12 @@
       <div class="extra">Bron: <select id="sAudioSrc"><option value="tab">Tab-/systeemgeluid (beste)</option><option value="mic">Microfoon (simpel)</option></select>
         <button class="btn" id="sCapBtn" style="padding:8px 12px;font-size:13px">🎧 Koppelen</button></div>
       <div class="extra"><span id="sCapStat" style="font-size:12px;color:var(--dim)">Niet gekoppeld</span></div>
+    </div>
+
+    <div class="set">
+      <div class="lbl"><b>🔊 Systeem-audio via de app (geen delen nodig)</b>
+        <label class="sw"><input type="checkbox" id="sAudioServer"><i></i></label></div>
+      <div class="desc">De jukebox-app luistert zélf naar het systeemgeluid van Windows en laat alle visuals daarop meelopen — zonder tab/scherm te delen en zonder toestemmingsvenster. Werkt voor álle bronnen. (Windows-only; experimenteel — valt terug op het feestritme als het niet lukt.)</div>
     </div>
 
     <div class="set">
@@ -747,7 +773,7 @@ function hueStart(){hueStop();if(IS_DISPLAY)return;if(CFG.hueOn&&CFG.hueUser)hue
 
 /* ---------- dansende kat ---------- */
 var audioCtx=null, analyser=null, freqArr=null, catE=0, catPhase=0, catLastTs=0;
-var remoteE=0, remoteET=0;
+var remoteE=0, remoteET=0, srvE=0, srvET=0;
 function catInitAnalyser(){
   if(analyser||!audioEl)return;
   try{
@@ -797,6 +823,9 @@ function startAudioCapture(){
 }
 function catEnergy(ts){
   var t=TRACKS[idx]||{};var type=t.type||'yt';
+  if(!IS_DISPLAY&&CFG.audioServer&&(Date.now()-srvET)<800){
+    catE=catE*0.5+srvE*0.5;return Math.min(1,catE*1.6);
+  }
   var ca=activeAnalyser();
   if(ca){
     ca.getByteFrequencyData(capArr);
@@ -820,8 +849,47 @@ function catEnergy(ts){
   var beat=(ts/1000)*(124/60)*Math.PI*2;
   return Math.pow((Math.sin(beat)+1)/2,2.2);
 }
+// ---- BPM-meter (bewijs dat de audio echt binnenkomt) ----
+var SRCLBL={systeem:'🔊 systeem-audio (app)',browser:'🎚️ browser-capture',mp3:'🎵 mp3-speler',remote:'📡 display',feestritme:'⏱️ feestritme (geen live audio)'};
+function energySource(){
+  if(!IS_DISPLAY&&CFG.audioServer&&(Date.now()-srvET)<800)return 'systeem';
+  if(activeAnalyser())return 'browser';
+  var t=TRACKS[idx]||{};
+  if((t.type||'yt')==='mp3'&&analyser&&audioEl&&!audioEl.paused&&!IS_DISPLAY)return 'mp3';
+  if(IS_DISPLAY&&(Date.now()-remoteET)<700)return 'remote';
+  return 'feestritme';
+}
+var bpmBeats=[],bpmLastBeat=0,bpmAvg=0,bpmDisp=0,bpmPrevE=0,bpmFlash=0,bpmSrcPrev='';
+function bpmTick(ts,e){
+  bpmAvg=bpmAvg*0.92+e*0.08;
+  var thresh=bpmAvg*1.32+0.03, gap=ts-bpmLastBeat;
+  if(e>thresh&&e>bpmPrevE&&gap>320){
+    if(bpmLastBeat>0&&gap<2000){bpmBeats.push(gap);if(bpmBeats.length>10)bpmBeats.shift();}
+    bpmLastBeat=ts;bpmFlash=1;
+  }
+  bpmPrevE=e;bpmFlash*=0.86;
+  if(bpmBeats.length>=4){
+    var s=bpmBeats.slice().sort(function(a,b){return a-b;});
+    var med=s[Math.floor(s.length/2)], bpm=60000/med;
+    while(bpm<70)bpm*=2;while(bpm>170)bpm/=2;      // octaaf-correctie
+    bpmDisp=bpmDisp?bpmDisp*0.9+bpm*0.1:bpm;
+  }
+}
+function bpmMeter(ts){
+  var val=document.getElementById('bpmVal');if(!val)return;
+  var e=catEnergy(ts), src=energySource();
+  if(src!==bpmSrcPrev){bpmBeats=[];bpmDisp=0;bpmLastBeat=0;bpmSrcPrev=src;}  // reset bij bronwissel
+  var live=src!=='feestritme';
+  if(live)bpmTick(ts,e);
+  var card=document.getElementById('dbpm');if(card)card.classList.toggle('nolive',!live);
+  var lvl=document.getElementById('bpmlvl');if(lvl)lvl.style.width=Math.round(Math.min(1,e)*100)+'%';
+  val.textContent=(live&&bpmDisp)?Math.round(bpmDisp):'--';
+  var se=document.getElementById('bpmSrc');if(se)se.textContent=SRCLBL[src]||src;
+  var dot=document.getElementById('bpmDot');if(dot)dot.style.opacity=(0.25+bpmFlash*0.75).toFixed(2);
+}
 function catLoop(ts){
   requestAnimationFrame(catLoop);
+  try{bpmMeter(ts);}catch(e){}
   var mw=document.getElementById('marqwave');
   if(mw){
     var em=catEnergy(ts);
@@ -1208,7 +1276,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djPitch:1,djVoice:'',audioReact:false,audioSource:'tab'};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djPitch:1,djVoice:'',audioReact:false,audioSource:'tab',audioServer:false};
 var CFG={};
 function loadCfg(){
   try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}
@@ -1218,7 +1286,7 @@ var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
   'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc',
   'reqAuto','requests','fade','fadeSec','autohide','toasts','hueMode','hueTempo','hueBri','hueFlash',
-  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djPitch','audioReact','audioSource'];
+  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djPitch','audioReact','audioSource','audioServer'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
@@ -1425,6 +1493,8 @@ function bindCfgUI(){
   f('sAudioSrc').onchange=function(){CFG.audioSource=this.value;saveCfg();};
   f('sAudioReact').onchange=function(){CFG.audioReact=this.checked;saveCfg();if(!CFG.audioReact)stopAudioCapture();else{document.getElementById('sCapStat').textContent='Klik op Koppelen om te starten';}};
   f('sCapBtn').onclick=function(){CFG.audioReact=true;f('sAudioReact').checked=true;saveCfg();startAudioCapture();};
+  f('sAudioServer').checked=CFG.audioServer;
+  f('sAudioServer').onchange=function(){CFG.audioServer=this.checked;saveCfg();toast(CFG.audioServer?'Systeem-audio aan 🔊 (via de app)':'Systeem-audio uit');};
   if(capReady)document.getElementById('sCapStat').textContent='✅ Gekoppeld';
   f('sDj').checked=CFG.dj;
   f('sDj').onchange=function(){CFG.dj=this.checked;saveCfg();if(CFG.dj)djLoadVoices();toast(CFG.dj?'Virtuele DJ aan 🎙️':'Virtuele DJ uit');};
@@ -1911,6 +1981,7 @@ syncClock();setInterval(syncClock,300000);
 function serverNow(){return Date.now()+srvOffset;}
 setInterval(function(){
   if(IS_DISPLAY)return;
+  if(CFG.audioServer)return;
   var tN=TRACKS[idx]||{};
   var ac=activeAnalyser();var arrN,sumN=0,eN;
   if(ac){
@@ -2301,6 +2372,7 @@ function startBus(){
       if(m.type==='cmd'&&m.action==='confetti'){confettiBurst();return;}
       if(m.type==='downvote'){if(!IS_DISPLAY)registerDownvote(m.cid);return;}
       if(m.type==='nrg'){
+        if(m.srv){srvE=m.e||0;srvET=Date.now();}
         if(IS_DISPLAY){remoteE=m.e||0;remoteET=Date.now();}
         return;
       }

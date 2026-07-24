@@ -348,6 +348,16 @@ func main() {
 		}
 		muClients.Unlock()
 	}
+	// Native audio-processor: vang systeemgeluid op (Windows loopback) en zend energie.
+	var lastAudioBc time.Time
+	startLoopbackEnergy(func(e float64) {
+		now := time.Now()
+		if now.Sub(lastAudioBc) < 75*time.Millisecond {
+			return
+		}
+		lastAudioBc = now
+		broadcast(fmt.Sprintf(`{"type":"nrg","e":%.2f,"srv":true}`, e))
+	})
 	mux.HandleFunc("/events", func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
 		if !ok {
