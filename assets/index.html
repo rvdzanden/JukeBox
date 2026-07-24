@@ -502,6 +502,26 @@
     </div>
 
     <div class="set">
+      <div class="lbl"><b>🎙️ Virtuele DJ (spraak)</b>
+        <label class="sw"><input type="checkbox" id="sDj"><i></i></label></div>
+      <div class="desc">Kondigt nummers aan en roept leuke dingen ertussendoor. Gebruikt de (gratis) stem van je browser; alleen op deze pc hoorbaar. Muziek dempt even tijdens het praten (niet bij Spotify).</div>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Praatgraag:</span>
+        <input type="range" id="sDjChat" min="0" max="100" step="5" style="flex:1">
+        <span id="sDjChatVal" style="font-size:12px;color:var(--dim);width:96px;text-align:right"></span></div>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Stem:</span>
+        <select id="sDjVoice" style="flex:1"></select></div>
+      <div class="extra">Tempo: <select id="sDjRate"><option value="0.85">Rustig</option><option value="1">Normaal</option><option value="1.15">Vlot</option><option value="1.3">Snel</option></select>
+        Toon: <select id="sDjPitch"><option value="0.8">Laag</option><option value="1">Normaal</option><option value="1.3">Hoog</option></select>
+        <button class="btn" id="sDjTest" style="padding:8px 12px;font-size:13px">🔊 Test</button></div>
+      <div class="extra" style="flex-direction:column;align-items:stretch">
+        <div style="font-size:12.5px;margin-bottom:4px">DJ-teksten (regel begint met intro: / next: / filler: / shout:). Velden: {artiest} {titel} {volgende} {naam}</div>
+        <textarea id="sDjList" style="width:100%;min-height:120px;padding:9px;border-radius:9px;border:1px solid #2a2e3f;background:#0b0d16;color:var(--text);font-size:12.5px;font-family:inherit;resize:vertical"></textarea>
+        <button class="btn" id="sDjSave" style="font-size:13px;padding:8px 12px;margin-top:8px">💾 Teksten opslaan</button>
+        <div id="sDjStat" style="font-size:11px;color:var(--accent2);min-height:14px;margin-top:4px"></div>
+      </div>
+    </div>
+
+    <div class="set">
       <div class="lbl"><b>🎤 Verzoeknummers door gasten</b>
         <label class="sw"><input type="checkbox" id="sReq"><i></i></label></div>
       <div class="desc">Gasten op je wifi kunnen nummers insturen via de verzoekpagina (adres staat in het opstartvenster en hieronder).</div>
@@ -1127,7 +1147,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djPitch:1,djVoice:''};
 var CFG={};
 function loadCfg(){
   try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}
@@ -1137,7 +1157,7 @@ var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
   'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc',
   'reqAuto','requests','fade','fadeSec','autohide','toasts','hueMode','hueTempo','hueBri','hueFlash',
-  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode'];
+  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djPitch'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
@@ -1339,6 +1359,16 @@ function bindCfgUI(){
   f('sGuestPhoto').onchange=function(){CFG.guestPhoto=this.checked;saveCfg();toast(CFG.guestPhoto?'Foto-inzendingen aan 🤳':'Foto-inzendingen uit');};
   f('sAutoDJ').checked=CFG.autoDJ;
   f('sAutoDJ').onchange=function(){CFG.autoDJ=this.checked;saveCfg();toast(CFG.autoDJ?'Auto-DJ aan 🎧':'Auto-DJ uit');};
+  f('sDj').checked=CFG.dj;
+  f('sDj').onchange=function(){CFG.dj=this.checked;saveCfg();if(CFG.dj)djLoadVoices();toast(CFG.dj?'Virtuele DJ aan 🎙️':'Virtuele DJ uit');};
+  f('sDjChat').value=CFG.djChat;f('sDjChatVal').textContent=djChatLabel(CFG.djChat);
+  f('sDjChat').oninput=function(){CFG.djChat=parseInt(this.value);f('sDjChatVal').textContent=djChatLabel(CFG.djChat);saveCfg();};
+  f('sDjRate').value=String(CFG.djRate);f('sDjRate').onchange=function(){CFG.djRate=parseFloat(this.value);saveCfg();};
+  f('sDjPitch').value=String(CFG.djPitch);f('sDjPitch').onchange=function(){CFG.djPitch=parseFloat(this.value);saveCfg();};
+  djLoadVoices();f('sDjVoice').onchange=function(){CFG.djVoice=this.value;saveCfg();};
+  f('sDjTest').onclick=function(){djSpeak('Test, test! De virtuele DJ staat klaar voor het feest van '+((CFG.partyName||'').trim()||'vanavond')+'!');};
+  djLoad();
+  f('sDjSave').onclick=function(){var lines=f('sDjList').value.split('\n').map(function(l){return l.trim();}).filter(function(l){return l;});fetch('djsave',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(lines)}).then(function(){djLoad();f('sDjStat').textContent='Opgeslagen ✔';setTimeout(function(){f('sDjStat').textContent='';},3000);}).catch(function(){f('sDjStat').textContent='Opslaan mislukt';});};
   var pu=document.getElementById('sPubUrl');if(pu){pu.value=CFG.pubUrl||'';pu.onchange=function(){CFG.pubUrl=this.value.trim();saveCfg();updateQr();updateAddrHint();};}
   f('sGmsg').checked=CFG.guestMsg;
   f('sGmsg').onchange=function(){CFG.guestMsg=this.checked;saveCfg();toast(CFG.guestMsg?'Berichtjes aan 💬':'Berichtjes uit');};
@@ -1473,6 +1503,7 @@ function playCurrent(){
   skipVoters={};skipVoteTrack=(TRACKS[idx]||{}).id;
   if(!IS_DISPLAY&&TRACKS[idx]&&TRACKS[idx].reqBy)setTimeout(function(){showShoutout(TRACKS[idx].reqBy,TRACKS[idx].title);},400);
   if(!IS_DISPLAY&&CFG.autoDJ&&order.indexOf(idx)>=order.length-1)setTimeout(autoDJFill,600);
+  try{djAnnounce();}catch(e){}
   if(IS_DISPLAY){try{if(player&&player.setPlaybackRate)player.setPlaybackRate(1);}catch(e){}if(audioEl)audioEl.playbackRate=1;}
   var t=TRACKS[idx]; if(!t)return;
   var type=t.type||'yt';
@@ -1721,6 +1752,7 @@ function setVol(type,frac){
 }
 function restoreVol(){var t=TRACKS[idx]||{};setVol(t.type||'yt',1);}
 function fadeTick(){
+  if(djDucking)return;
   if(!CFG.fade)return;
   var t=TRACKS[idx]||{};var type=t.type||'yt';
   if(type==='spotify')return;
@@ -2004,6 +2036,74 @@ function handleBoard(board){
     setTimeout(function(){fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'cmd',action:'reloadremote'})}).catch(function(){});},700);
   });
 }
+/* ---------- virtuele DJ (spraak) ---------- */
+var DJLINES={intro:[],next:[],filler:[],shout:[]}, djVoices=[], djDucking=false, djPrev=null;
+function djChatLabel(v){v=parseInt(v)||0;return (v<=0?'Stil':v<=30?'Af en toe':v<=70?'Regelmatig':'Praatgraag')+' ('+v+'%)';}
+function djLoad(){
+  fetch('djlist',{cache:'no-store'}).then(function(r){return r.json()}).then(function(arr){
+    var g={intro:[],next:[],filler:[],shout:[]};
+    (arr||[]).forEach(function(l){
+      var m=l.match(/^(intro|next|filler|shout)\s*:\s*(.*)$/i);
+      if(m)g[m[1].toLowerCase()].push(m[2]);
+      else g.filler.push(l);
+    });
+    DJLINES=g;
+    var ta=document.getElementById('sDjList');if(ta&&!ta.value)ta.value=(arr||[]).join('\n');
+  }).catch(function(){});
+}
+function djLoadVoices(){
+  if(!('speechSynthesis' in window))return;
+  djVoices=speechSynthesis.getVoices()||[];
+  var sel=document.getElementById('sDjVoice');
+  if(sel){
+    sel.innerHTML='<option value="">Automatisch (Nederlands)</option>';
+    djVoices.forEach(function(v){var o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o);});
+    sel.value=CFG.djVoice||'';
+  }
+}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=djLoadVoices;}
+function djPickVoice(){
+  if(!djVoices.length)djVoices=('speechSynthesis' in window)?(speechSynthesis.getVoices()||[]):[];
+  if(CFG.djVoice){for(var i=0;i<djVoices.length;i++)if(djVoices[i].name===CFG.djVoice)return djVoices[i];}
+  for(var j=0;j<djVoices.length;j++)if((djVoices[j].lang||'').toLowerCase().indexOf('nl')===0)return djVoices[j];
+  return djVoices[0]||null;
+}
+function djCurType(){var t=TRACKS[idx]||{};return t.type||'yt';}
+function djDuck(on){
+  djDucking=on;
+  var ty=djCurType();
+  if(on){setVol(ty,0.22);}
+  else{setVol(ty,1);}
+}
+function djSpeak(text){
+  if(!text||!('speechSynthesis' in window)||IS_DISPLAY)return;
+  try{speechSynthesis.cancel();}catch(e){}
+  var u=new SpeechSynthesisUtterance(text);
+  var v=djPickVoice();if(v)u.voice=v;u.lang=(v&&v.lang)||'nl-NL';
+  u.rate=CFG.djRate||1;u.pitch=CFG.djPitch||1;
+  djDuck(true);
+  u.onend=function(){djDuck(false);};
+  u.onerror=function(){djDuck(false);};
+  try{speechSynthesis.speak(u);}catch(e){djDuck(false);}
+}
+function djFill(t,ctx){return String(t).replace(/\{(\w+)\}/g,function(_,k){return ctx[k]!=null?ctx[k]:'';});}
+function djPick(cat){var a=DJLINES[cat]||[];return a.length?a[Math.floor(Math.random()*a.length)]:'';}
+function djAnnounce(){
+  if(!CFG.dj||IS_DISPLAY)return;
+  var t=TRACKS[idx];if(!t)return;
+  var p=order.indexOf(idx),nx=(order.length>1)?TRACKS[order[(p+1)%order.length]]:null;
+  var ctx={artiest:t.artist||'',titel:t.title||'',volgende:nx?(nx.title||''):'',vorige:djPrev?(djPrev.title||''):'',naam:t.reqBy||'',feest:(CFG.partyName||'')};
+  var line='';
+  if(t.reqBy&&DJLINES.shout.length){line=djPick('shout');}                 // shoutout: altijd
+  else if(Math.random()<((CFG.djChat||0)/100)){                             // praatgraagheid
+    var r=Math.random();
+    if(r<0.55)line=djPick('intro');
+    else if(r<0.78&&nx)line=djPick('next');
+    else line=djPick('filler');
+  }
+  if(line){var out=djFill(line,ctx);setTimeout(function(){djSpeak(out);},700);}
+  djPrev=t;
+}
 function startBus(){
   try{
     var es=new EventSource('events');
@@ -2153,7 +2253,7 @@ function startBus(){
     };
   }catch(e){}
 }
-loadCfg();applyTitle();applyCfg();bindCfgUI();showControls();loadPlayed();loadPlayedSig();hueStart();funStart();initAudio();loadVids();loadFotos();loadFunny();loadVisualPlugins();if(!GIFS.length)funLoadGifs();requestAnimationFrame(catLoop);startBus();setTimeout(sendCfgState,1200);
+loadCfg();applyTitle();applyCfg();bindCfgUI();showControls();loadPlayed();loadPlayedSig();hueStart();funStart();initAudio();loadVids();loadFotos();loadFunny();loadVisualPlugins();djLoad();djLoadVoices();if(!GIFS.length)funLoadGifs();requestAnimationFrame(catLoop);startBus();setTimeout(sendCfgState,1200);
 if(!IS_DISPLAY)setInterval(sendCfgState,10000);
 if(!IS_DISPLAY){
   updateDash();

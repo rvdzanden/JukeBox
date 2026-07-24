@@ -140,6 +140,7 @@ func bootstrap() {
 	ensureFile("admin.txt", []byte("# Wachtwoord voor het beheer (telefoonbediening).\r\n# Laat leeg = geen wachtwoord. Zet hieronder je wachtwoord op een eigen regel:\r\n"))
 	ensureFile("blocklist.txt", []byte("# Geblokkeerde gast-ID's en IP-adressen (1 per regel). Beheerd via de bediening.\r\n"))
 	ensureFile("spotify-api.txt", []byte("# Spotify-zoeken (optioneel): maak een gratis app op https://developer.spotify.com/dashboard\r\n# en zet hieronder je Client ID en Client Secret, gescheiden door een dubbele punt:\r\n# abc123...:def456...\r\n"))
+	ensureFile("dj.txt", []byte("# Teksten voor de virtuele DJ. Regel begint met een categorie:\r\n#   intro:  = aankondiging van het nummer dat begint\r\n#   next:   = vooruitblik naar het volgende nummer\r\n#   filler: = losse feestkreet tussendoor\r\n#   shout:  = als een gast met naam een verzoek deed\r\n# Invoegvelden: {artiest} {titel} {volgende} {vorige} {naam} {feest}\r\nintro: Daar is 'ie dan: {artiest} met {titel}!\r\nintro: Zet je schrap, want dit is {titel}!\r\nintro: Handjes in de lucht voor {titel}!\r\nintro: Speciaal voor jullie: {titel} van {artiest}!\r\nintro: En we gaan door met {titel}!\r\nnext: Na dit nummer komt {volgende} — blijf hangen!\r\nnext: Straks: {volgende}. Je wil dit niet missen!\r\nfiller: Wat een sfeer hier op de dansvloer!\r\nfiller: Iedereen lekker bezig? Zo doorgaan!\r\nfiller: De voetjes van de vloer allemaal!\r\nfiller: Dit feest gaat de boeken in!\r\nfiller: Nog even doorzakken, de avond is nog jong!\r\nshout: Speciaal verzoekje van {naam}, dit ga je horen!\r\nshout: {naam} vroeg erom, dus hier komt 'ie!\r\nshout: Deze is voor {naam} — geniet ervan!\r\n"))
 	ensureFile("teksten.txt", []byte("\xF0\x9F\x8E\x89 FEESTJE!!! \xF0\x9F\x8E\x89\r\n\xF0\x9F\x92\x83 Proficiat {naam}! \xF0\x9F\x95\xBA\r\n\xF0\x9F\xAA\xA9 Dansen alsof niemand kijkt! \xF0\x9F\xAA\xA9\r\n\xF0\x9F\x91\x91 {naam} is vandaag de baas! \xF0\x9F\x91\x91\r\n\xF0\x9F\x94\xA5 Deze DJ draait de pannen van het dak! \xF0\x9F\x94\xA5"))
 	ensureDir("gifs", "Leg hier feest-GIF's neer (.gif/.webp/.png). Funny mode laat ze door het beeld zweven; GIF's met 'cat' in de naam doen mee als dansende kat.")
 	ensureDir("muziek", "Leg hier je eigen mp3's (of m4a/ogg/flac). Naamgeving 'Artiest - Titel.mp3' wordt herkend. Toevoegen via de knop in de playlist.")
@@ -662,6 +663,35 @@ func main() {
 			}
 		}
 		jsonOut(w, out)
+	})
+	mux.HandleFunc("/djlist", func(w http.ResponseWriter, r *http.Request) {
+		out := []string{}
+		if b, err := os.ReadFile(filepath.Join(root, "dj.txt")); err == nil {
+			for _, l := range strings.Split(string(b), "\n") {
+				l = strings.TrimSpace(strings.TrimSuffix(l, "\r"))
+				if l != "" && !strings.HasPrefix(l, "#") {
+					out = append(out, l)
+				}
+			}
+		}
+		jsonOut(w, out)
+	})
+	mux.HandleFunc("/djsave", func(w http.ResponseWriter, r *http.Request) {
+		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		if r.Method != "POST" {
+			http.Error(w, "POST only", 405)
+			return
+		}
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		var lines []string
+		if json.Unmarshal(body, &lines) != nil {
+			http.Error(w, "bad json", 400)
+			return
+		}
+		saveMu.Lock()
+		err := os.WriteFile(filepath.Join(root, "dj.txt"), []byte(strings.Join(lines, "\r\n")+"\r\n"), 0644)
+		saveMu.Unlock()
+		jsonOut(w, map[string]interface{}{"ok": err == nil})
 	})
 	mux.HandleFunc("/funnysave", func(w http.ResponseWriter, r *http.Request) {
 		if !isAdmin(r) { http.Error(w, "auth", 403); return }
