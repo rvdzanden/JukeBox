@@ -12,3 +12,8 @@ blocklist.txt
 dj.txt
 teksten.txt
 spotify-api.txt
+piper/
+*.onnx
+*.onnx.json
+*.wav
+piper_windows_amd64.zip

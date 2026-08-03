@@ -134,6 +134,10 @@
 #selfiepop img{width:100%;border-radius:14px;border:3px solid #fff;box-shadow:0 14px 50px rgba(0,0,0,.6);display:block}
 #selfiepop .cap{position:absolute;left:8px;bottom:8px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:8px}
 #main.adminon #stage,#main.adminon #marquee,#main.adminon #banner,#main.adminon #qrbox,#main.adminon #gmsgcard,#main.adminon #cat,#main.adminon #fxcanvas,#main.adminon .fig,#main.adminon .reactfig,#main.adminon #selfiepop{display:none!important}
+/* Master met dashboard: de video is toch verborgen -> speler klein = laagste
+   kwaliteit = bijna geen bandbreedte, zodat het GELUID nooit hoeft te bufferen.
+   De beamer (/display) houdt volle kwaliteit en synct zichzelf. */
+#main.adminon #player{width:426px!important;height:240px!important;inset:auto auto 0 0!important}
 #dash .top{display:flex;gap:14px;align-items:stretch}
 #dash .prev{position:relative;flex:none;width:384px;height:216px;max-width:46vw;border-radius:12px;overflow:hidden;background:#000}
 #dash .prev iframe{width:1280px;height:720px;border:0;background:#000;display:block;transform:scale(0.3);transform-origin:0 0}
@@ -550,7 +554,18 @@
       <div class="extra"><span style="font-size:12.5px;flex:none">Praatgraag:</span>
         <input type="range" id="sDjChat" min="0" max="100" step="5" style="flex:1">
         <span id="sDjChatVal" style="font-size:12px;color:var(--dim);width:96px;text-align:right"></span></div>
-      <div class="extra"><span style="font-size:12.5px;flex:none">Stem:</span>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Stem-engine:</span>
+        <select id="sDjEngine" style="flex:none"><option value="auto">Automatisch (Piper indien aanwezig)</option><option value="piper">Piper (natuurlijk, offline)</option><option value="browser">Browser (simpel)</option></select></div>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Piper-stem (DJ):</span>
+        <select id="sDjVoiceP" style="flex:1" title="Hoofdstem van de DJ (.onnx) uit de map 'piper'"></select></div>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Engelse stem (titels):</span>
+        <select id="sDjVoicePE" style="flex:1" title="Stem waarmee Engelse titels worden uitgesproken"></select></div>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Titels uitspreken in:</span>
+        <select id="sDjTitleLang"><option value="auto">Automatisch herkennen</option><option value="en">Altijd Engels</option><option value="nl">Altijd Nederlands</option><option value="off">Zelfde stem als de DJ</option></select></div>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Muziek tijdens de DJ:</span>
+        <select id="sDjDuck"><option value="0">Volledig dempen</option><option value="0.12">Onder de stem (radiostijl)</option><option value="0.22">Zacht</option></select></div>
+      <div class="extra"><span id="sDjPiperStat" style="font-size:12px;color:var(--dim)">Piper: controleren…</span></div>
+      <div class="extra"><span style="font-size:12.5px;flex:none">Browserstem:</span>
         <select id="sDjVoice" style="flex:1"></select></div>
       <div class="extra">Tempo: <select id="sDjRate"><option value="0.85">Rustig</option><option value="1">Normaal</option><option value="1.15">Vlot</option><option value="1.3">Snel</option></select>
         Toon: <select id="sDjPitch"><option value="0.8">Laag</option><option value="1">Normaal</option><option value="1.3">Hoog</option></select>
@@ -662,6 +677,7 @@
 <script>
 var IS_DISPLAY=(/[?&]display=1/.test(location.search))||location.pathname.indexOf('display')>-1;
 var TRACKS=[], idx=0, player=null, ready=false, skipTimer=null, order=[], shuffle=false, bannerT=null;
+var userPaused=false;   // alleen true als de gebruiker zélf pauzeert; de bewaker laat de master anders nooit stilvallen
 var played={}, curStarted=false;
 function loadPlayed(){try{JSON.parse(localStorage.getItem('lola_played')||'[]').forEach(function(id){played[id]=true;});}catch(e){}}
 function savePlayed(){try{localStorage.setItem('lola_played',JSON.stringify(Object.keys(played)));}catch(e){}}
@@ -1276,7 +1292,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djPitch:1,djVoice:'',audioReact:false,audioSource:'tab',audioServer:false};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djPitch:1,djVoice:'',djEngine:'auto',djVoicePiper:'',djVoicePiperEn:'',djTitleLang:'auto',djDuckLevel:0,audioReact:false,audioSource:'tab',audioServer:false};
 var CFG={};
 function loadCfg(){
   try{CFG=Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem('lola_cfg')||'{}'));}catch(e){CFG=Object.assign({},DEFAULTS);}
@@ -1494,7 +1510,7 @@ function bindCfgUI(){
   f('sAudioReact').onchange=function(){CFG.audioReact=this.checked;saveCfg();if(!CFG.audioReact)stopAudioCapture();else{document.getElementById('sCapStat').textContent='Klik op Koppelen om te starten';}};
   f('sCapBtn').onclick=function(){CFG.audioReact=true;f('sAudioReact').checked=true;saveCfg();startAudioCapture();};
   f('sAudioServer').checked=CFG.audioServer;
-  f('sAudioServer').onchange=function(){CFG.audioServer=this.checked;saveCfg();toast(CFG.audioServer?'Systeem-audio aan 🔊 (via de app)':'Systeem-audio uit');};
+  f('sAudioServer').onchange=function(){CFG.audioServer=this.checked;saveCfg();setAudioProc(CFG.audioServer);toast(CFG.audioServer?'Systeem-audio aan 🔊 (via de app)':'Systeem-audio uit');};
   if(capReady)document.getElementById('sCapStat').textContent='✅ Gekoppeld';
   f('sDj').checked=CFG.dj;
   f('sDj').onchange=function(){CFG.dj=this.checked;saveCfg();if(CFG.dj)djLoadVoices();toast(CFG.dj?'Virtuele DJ aan 🎙️':'Virtuele DJ uit');};
@@ -1503,6 +1519,12 @@ function bindCfgUI(){
   f('sDjRate').value=String(CFG.djRate);f('sDjRate').onchange=function(){CFG.djRate=parseFloat(this.value);saveCfg();};
   f('sDjPitch').value=String(CFG.djPitch);f('sDjPitch').onchange=function(){CFG.djPitch=parseFloat(this.value);saveCfg();};
   djLoadVoices();f('sDjVoice').onchange=function(){CFG.djVoice=this.value;saveCfg();};
+  f('sDjEngine').value=CFG.djEngine||'auto';f('sDjEngine').onchange=function(){CFG.djEngine=this.value;saveCfg();};
+  f('sDjVoiceP').onchange=function(){CFG.djVoicePiper=this.value;saveCfg();};
+  f('sDjVoicePE').onchange=function(){CFG.djVoicePiperEn=this.value;saveCfg();};
+  f('sDjTitleLang').value=CFG.djTitleLang||'auto';f('sDjTitleLang').onchange=function(){CFG.djTitleLang=this.value;saveCfg();};
+  f('sDjDuck').value=String(CFG.djDuckLevel!=null?CFG.djDuckLevel:0);f('sDjDuck').onchange=function(){CFG.djDuckLevel=parseFloat(this.value);saveCfg();};
+  djVoiceStatus();
   f('sDjTest').onclick=function(){djSpeak('Test, test! De virtuele DJ staat klaar voor het feest van '+((CFG.partyName||'').trim()||'vanavond')+'!');};
   djLoad();
   f('sDjSave').onclick=function(){var lines=f('sDjList').value.split('\n').map(function(l){return l.trim();}).filter(function(l){return l;});fetch('djsave',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(lines)}).then(function(){djLoad();f('sDjStat').textContent='Opgeslagen ✔';setTimeout(function(){f('sDjStat').textContent='';},3000);}).catch(function(){f('sDjStat').textContent='Opslaan mislukt';});};
@@ -1527,7 +1549,7 @@ function bindCfgUI(){
   f('sHueFlash').onchange=function(){CFG.hueFlash=this.checked;saveCfg();};
   if(CFG.hueUser&&CFG.hueIp)hueLoadLights();
 }
-function openCfg(){if(IS_DISPLAY)return;document.getElementById('cfg').classList.add('open');}
+function openCfg(){if(IS_DISPLAY)return;document.getElementById('cfg').classList.add('open');try{djVoiceStatus();}catch(e){}}
 function closeCfg(){document.getElementById('cfg').classList.remove('open');}
 
 /* ---------- helpers ---------- */
@@ -1635,6 +1657,15 @@ function catPickGif(){
   var fav=CATGIFS.filter(function(p){return /cat dancing gif by unscreen/i.test(p);})[0];
   img.src=encodeURI(fav||CATGIFS[Math.floor(Math.random()*CATGIFS.length)]);
 }
+function loadVid(id){
+  if(!(ready&&player))return;
+  // Master met dashboard: video verborgen -> laad in lage kwaliteit zodat het
+  // geluid nooit op videobuffering hoeft te wachten. Beamer = volle kwaliteit.
+  if(!IS_DISPLAY&&CFG.adminMode){
+    try{player.loadVideoById({videoId:id,suggestedQuality:'small'});return;}catch(e){}
+  }
+  player.loadVideoById(id);
+}
 function playCurrent(){
   clearTimeout(skipTimer); setNow(); refresh(); showBanner(); hueSongFlash(); catPickGif(); sendState();
   skipVoters={};skipVoteTrack=(TRACKS[idx]||{}).id;
@@ -1644,6 +1675,7 @@ function playCurrent(){
   if(IS_DISPLAY){try{if(player&&player.setPlaybackRate)player.setPlaybackRate(1);}catch(e){}if(audioEl)audioEl.playbackRate=1;}
   var t=TRACKS[idx]; if(!t)return;
   var type=t.type||'yt';
+  if(!IS_DISPLAY)userPaused=false;   // nieuw nummer speelt altijd
   stopOthers(type);
   if(type==='mp3'){
     showStage(t);
@@ -1659,11 +1691,11 @@ function playCurrent(){
     if(!IS_DISPLAY)spPlay(t);
     return;
   }
-  if(t.videoId){ if(ready&&player)player.loadVideoById(t.videoId); prefetchNext(); }
+  if(t.videoId){ loadVid(t.videoId); prefetchNext(); }
   else{
     toast('Zoeken: '+t.title+' …');
     resolveId(idx).then(function(id){
-      if(id){if(ready&&player)player.loadVideoById(id);prefetchNext();}
+      if(id){loadVid(id);prefetchNext();}
       else{toast('Niet gevonden — overslaan');skipTimer=setTimeout(next,1500);}
     });
   }
@@ -1683,7 +1715,11 @@ function onYouTubeIframeAPIReady(){
 }
 var lastEnd=0;
 function onState(e){
-  if(e.data===YT.PlayerState.PLAYING){captionsOff();curStarted=true;if(IS_DISPLAY&&player.mute)player.mute();if(CFG.fade){fadeInStart=Date.now();setVol('yt',0);}else{setVol('yt',1);}}
+  if(e.data===YT.PlayerState.PLAYING){captionsOff();curStarted=true;if(IS_DISPLAY&&player.mute)player.mute();
+    // Op de master met dashboard is de video verborgen -> lage kwaliteit = minder
+    // bandbreedte = minder bufferen (de beamer houdt zelf hoge kwaliteit).
+    if(!IS_DISPLAY&&CFG.adminMode){try{player.setPlaybackQuality('small');}catch(e2){}try{if(player.setPlaybackQualityRange)player.setPlaybackQualityRange('small','small');}catch(e3){}}
+    if(CFG.fade){fadeInStart=Date.now();setVol('yt',0);}else{setVol('yt',1);}}
   if(e.data===YT.PlayerState.ENDED){if(IS_DISPLAY)return;var n=Date.now();if(n-lastEnd<1200)return;lastEnd=n;markPlayed(idx);next();}
 }
 function onError(){clearTimeout(skipTimer);skipTimer=setTimeout(next,1800);}
@@ -1691,15 +1727,15 @@ function onError(){clearTimeout(skipTimer);skipTimer=setTimeout(next,1800);}
 function togglePlay(){
   var t=TRACKS[idx]||{};var type=t.type||'yt';
   if(type==='mp3'&&audioEl){
-    if(audioEl.paused){audioEl.play();document.getElementById('playpause').textContent='⏸';}
-    else{audioEl.pause();document.getElementById('playpause').textContent='▶';}
+    if(audioEl.paused){userPaused=false;audioEl.play();document.getElementById('playpause').textContent='⏸';}
+    else{userPaused=true;audioEl.pause();document.getElementById('playpause').textContent='▶';}
     return;
   }
   if(type==='spotify'&&spCtrl){spCtrl.togglePlay();return;}
   if(!player)return;
   var s=player.getPlayerState();
-  if(s===YT.PlayerState.PLAYING){player.pauseVideo();document.getElementById('playpause').textContent='▶';}
-  else{player.playVideo();document.getElementById('playpause').textContent='⏸';}
+  if(s===YT.PlayerState.PLAYING){userPaused=true;player.pauseVideo();document.getElementById('playpause').textContent='▶';}
+  else{userPaused=false;player.playVideo();document.getElementById('playpause').textContent='⏸';}
 }
 function doShuffle(){
   shuffle=!shuffle;document.getElementById('shuffle').style.color=shuffle?'#ff2d78':'';
@@ -2000,11 +2036,14 @@ setInterval(function(){
   if(IS_DISPLAY)return;
   var t=TRACKS[idx];if(!t)return;
   var type=t.type||'yt';var pos=null,paused=false;
+  // BELANGRIJK: 'paused' = de bedoeling van de gebruiker (userPaused), NIET de
+  // momentane spelerstatus. Zo laat een korte hapering/buffer op de master de
+  // beamer NOOIT mee-pauzeren; de beamer pauzeert alleen als jíj pauzeert.
   if(type==='yt'&&ready&&player&&player.getCurrentTime){
     var st=player.getPlayerState();
-    if(st===YT.PlayerState.PLAYING||st===YT.PlayerState.PAUSED){pos=player.getCurrentTime()||0;paused=(st===YT.PlayerState.PAUSED);}
+    if(st===YT.PlayerState.PLAYING||st===YT.PlayerState.PAUSED||st===YT.PlayerState.BUFFERING){pos=player.getCurrentTime()||0;paused=userPaused;}
   } else if(type==='mp3'&&audioEl&&audioEl.duration){
-    pos=audioEl.currentTime||0;paused=audioEl.paused;
+    pos=audioEl.currentTime||0;paused=userPaused;
   } else if(type==='spotify'){
     pos=0;paused=false;   // hartslag zodat de display blijft synchroniseren
   }
@@ -2012,6 +2051,32 @@ setInterval(function(){
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({type:'pos',id:t.id,t:Math.round(pos*10)/10,paused:paused})}).catch(function(){});
 },1000);
+// ---- Hoofdspeler-bewaker: de muziek loopt ALTIJD door ----
+// De master pauzeert nooit om de beamer te laten bijtrekken (dat gebeurt op de
+// display-kant). Valt de master toch ongewild stil of blijft hij bufferen, dan
+// hervatten we hem automatisch — en bij een echte hang springen we vooruit naar
+// de live-positie zodat beeld én geluid meteen weer meelopen.
+var wdLastPos=-1, wdStall=0;
+setInterval(function(){
+  if(IS_DISPLAY)return;
+  if(userPaused)return;                       // gebruiker heeft zelf gepauzeerd -> met rust laten
+  var t=TRACKS[idx]; if(!t)return;
+  var type=t.type||'yt';
+  if(type==='yt'){
+    if(!(ready&&player&&player.getPlayerState))return;
+    var st=player.getPlayerState();
+    if(st===YT.PlayerState.PAUSED||st===YT.PlayerState.CUED){   // ongewild gepauzeerd (of YouTube "verder kijken?") -> meteen door
+      try{player.playVideo();}catch(e){} wdStall=0; return;
+    }
+    // Vast? Dat is buffering OF "speelt" maar de tijd loopt niet -> tel op.
+    var cp=0; try{cp=player.getCurrentTime()||0;}catch(e){}
+    if(st!==YT.PlayerState.ENDED && Math.abs(cp-wdLastPos)<0.05) wdStall++; else wdStall=0;
+    wdLastPos=cp;
+    if(wdStall>=4){try{player.seekTo(cp+0.5,true);player.playVideo();}catch(e){}wdStall=0;}  // ~3s echt vast -> vooruit springen
+  } else if(type==='mp3'){
+    if(audioEl&&audioEl.paused&&audioEl.src){try{audioEl.play().catch(function(){});}catch(e){}}
+  }
+},800);
 /* ---------- dubbel-detectie & geschiedenis ---------- */
 var playedSig={};
 function loadPlayedSig(){try{JSON.parse(localStorage.getItem('lola_playedsig')||'[]').forEach(function(x){playedSig[x]=true;});}catch(e){}}
@@ -2197,15 +2262,43 @@ function handleBoard(board){
   });
 }
 /* ---------- virtuele DJ (spraak) ---------- */
-var DJLINES={intro:[],next:[],filler:[],shout:[]}, djVoices=[], djDucking=false, djPrev=null;
+var DJLINES={intro:[],back:[],next:[],filler:[],shout:[]}, djVoices=[], djDucking=false, djPrev=null;
+var DJPIPER={ok:false,bin:false,voices:[]}, djAudio=null;
+function djVoiceStatus(){
+  if(IS_DISPLAY)return;
+  var f=function(id){return document.getElementById(id)};
+  fetch('dj-voice-status').then(function(r){return r.json();}).then(function(j){
+    DJPIPER=j||DJPIPER;
+    var voices=DJPIPER.voices||[];
+    var enV=voices.filter(function(n){return /^en[_-]/i.test(n);});
+    function fill(sel,list,cur,emptyTxt){
+      if(!sel)return; sel.innerHTML='';
+      list.forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n.replace(/\.onnx$/i,'');sel.appendChild(o);});
+      if(!list.length){var o=document.createElement('option');o.value='';o.textContent=emptyTxt;sel.appendChild(o);}
+      sel.value=cur||(list[0]||'');
+    }
+    fill(f('sDjVoiceP'),voices,CFG.djVoicePiper,'(geen stem gevonden)');
+    fill(f('sDjVoicePE'),enV,CFG.djVoicePiperEn,'(geen Engelse stem)');
+    if(!CFG.djVoicePiper&&voices.length){CFG.djVoicePiper=voices[0];}
+    if(!CFG.djVoicePiperEn&&enV.length){CFG.djVoicePiperEn=enV[0];}
+    var st=f('sDjPiperStat');
+    if(st){
+      if(DJPIPER.ok)st.innerHTML='Piper: <b style="color:var(--accent2)">klaar</b> ✔ '+(DJPIPER.voices.length)+' stem(men) gevonden';
+      else if(DJPIPER.bin)st.innerHTML='Piper gevonden, maar <b>geen stemmodel</b> in de map “piper”. Zet er een .onnx (+ .onnx.json) neer.';
+      else st.innerHTML='Piper niet gevonden — de DJ gebruikt de browserstem. Zie “LEES MIJ.txt” in de map “piper” om ’m te installeren.';
+    }
+  }).catch(function(){
+    var st=f('sDjPiperStat'); if(st)st.innerHTML='Piper-status niet op te halen. Draai je de nieuwste Jukebox.exe? Herstart de app en ververs met Ctrl+F5.';
+  });
+}
 function djChatLabel(v){v=parseInt(v)||0;return (v<=0?'Stil':v<=30?'Af en toe':v<=70?'Regelmatig':'Praatgraag')+' ('+v+'%)';}
 function djLoad(){
   fetch('djlist',{cache:'no-store'}).then(function(r){return r.json()}).then(function(arr){
-    var g={intro:[],next:[],filler:[],shout:[]};
+    var g={intro:[],back:[],next:[],filler:[],shout:[]};
     (arr||[]).forEach(function(l){
-      var m=l.match(/^(intro|next|filler|shout)\s*:\s*(.*)$/i);
+      var m=l.match(/^(intro|back|next|filler|shout)\s*:\s*(.*)$/i);
       if(m)g[m[1].toLowerCase()].push(m[2]);
-      else g.filler.push(l);
+      else if(l&&l.charAt(0)!=='#')g.filler.push(l);
     });
     DJLINES=g;
     var ta=document.getElementById('sDjList');if(ta&&!ta.value)ta.value=(arr||[]).join('\n');
@@ -2229,13 +2322,38 @@ function djPickVoice(){
   return djVoices[0]||null;
 }
 function djCurType(){var t=TRACKS[idx]||{};return t.type||'yt';}
+var djDuckTimer=null, djDuckVol=1;
 function djDuck(on){
-  djDucking=on;
   var ty=djCurType();
-  if(on){setVol(ty,0.22);}
-  else{setVol(ty,1);}
+  if(ty==='spotify'){djDucking=on;return;}   // Spotify-volume is niet regelbaar
+  clearInterval(djDuckTimer);
+  if(on)djDucking=true;                        // meteen: fadeTick laat de muziek met rust
+  var target=on?(CFG.djDuckLevel!=null?CFG.djDuckLevel:0):1;
+  var start=djDuckVol, steps=12, i=0;
+  djDuckTimer=setInterval(function(){
+    i++; djDuckVol=start+(target-start)*(i/steps);
+    setVol(ty,djDuckVol);
+    if(i>=steps){clearInterval(djDuckTimer);djDuckVol=target;if(!on)djDucking=false;}
+  },22);                                        // ~260ms zachte fade
 }
 function djSpeak(text){
+  if(!text||IS_DISPLAY)return;
+  var wantP = DJPIPER.ok && (CFG.djEngine==='piper' || (CFG.djEngine||'auto')==='auto');
+  if(wantP){ djSpeakPiper(text); return; }
+  djSpeakBrowser(text);
+}
+function djSpeakPiper(text){
+  try{ if(djAudio){djAudio.onended=djAudio.onerror=null;djAudio.pause();djAudio=null;} }catch(e){}
+  try{ if('speechSynthesis' in window)speechSynthesis.cancel(); }catch(e){}
+  var url='say?rate='+(CFG.djRate||1)+(CFG.djVoicePiper?('&voice='+encodeURIComponent(CFG.djVoicePiper)):'')+'&text='+encodeURIComponent(text);
+  var a=new Audio(url); djAudio=a; djDuck(true);
+  var handled=false;
+  a.onended=function(){ if(handled)return; handled=true; djDuck(false); };
+  function fail(){ if(handled)return; handled=true; djDuck(false); djSpeakBrowser(text); };  // terugval op browserstem
+  a.onerror=fail;
+  a.play().catch(fail);
+}
+function djSpeakBrowser(text){
   if(!text||!('speechSynthesis' in window)||IS_DISPLAY)return;
   try{speechSynthesis.cancel();}catch(e){}
   var u=new SpeechSynthesisUtterance(text);
@@ -2245,6 +2363,61 @@ function djSpeak(text){
   u.onend=function(){djDuck(false);};
   u.onerror=function(){djDuck(false);};
   try{speechSynthesis.speak(u);}catch(e){djDuck(false);}
+}
+// Raad de taal van een titel/artiest (grof maar bruikbaar): NL of EN.
+function guessLang(s){
+  s=' '+String(s).toLowerCase().replace(/[^a-zà-ÿ'\s]/g,' ')+' ';
+  var nl=/[ëï]|ij|sch|\b(de|het|een|en|van|voor|niet|met|maar|mijn|jij|wij|zijn|naar|ook|dat|wat|hoe|waarom|liefde|hart|samen|nooit|altijd|jou|jouw|ons|onze|meer|zonder|weer|nog|heel|kom|gaan|blijf|dans|lief|kus|zoen|feest|meisje|jongen|nacht|dag|ik|je|niet|geen|heb|ben|wel|nu|mee|jullie|deze|dit|mij|hou|houd|laat|zal|wil|moet|doen|zien|weet|neem|ga|gaat|terug|thuis|wereld|tijd|leven|zon|regen|dansen|zingen|hart|meid)\b/g;
+  var en=/'(t|s|re|ll|ve|m)\b|\b(the|you|your|love|baby|night|dance|dancing|heart|feel|never|always|without|tonight|girl|boy|life|time|world|dream|fire|down|up|out|home|good|day|man|woman|rock|party|money|dont|cant|im|we|are|my|and|of|from|with|for)\b/g;
+  var ne=(s.match(en)||[]).length, nn=(s.match(nl)||[]).length;
+  if(nn>ne)return 'nl';
+  return 'en';   // gelijk of Engels-overwicht -> Engels (feestmuziek is meestal Engels)
+}
+// Splits een DJ-regel in stukken met de juiste stem: vaste praat=NL-stem,
+// {titel}/{artiest}/{volgende}/{vorige}=taal-afhankelijk.
+function djLineSegs(line,ctx){
+  var nlV=CFG.djVoicePiper||''; if(!nlV)return null;
+  var enV=CFG.djVoicePiperEn||nlV;
+  var contentKeys={titel:1,artiest:1,volgende:1,vorige:1};
+  var mode=CFG.djTitleLang||'auto';
+  var segs=[], re=/\{(\w+)\}/g, last=0, m;
+  function push(text,voice){
+    text=String(text); if(!text.trim())return;
+    if(segs.length&&segs[segs.length-1].voice===voice)segs[segs.length-1].t+=text;
+    else segs.push({t:text,voice:voice});
+  }
+  while((m=re.exec(line))){
+    if(m.index>last)push(line.slice(last,m.index),nlV);
+    var key=m[1], val=ctx[key]!=null?String(ctx[key]):'';
+    if(val.trim()){
+      var voice=nlV;
+      if(contentKeys[key]){var lang=mode==='auto'?guessLang(val):(mode==='en'?'en':'nl');voice=lang==='en'?enV:nlV;}
+      push(val,voice);
+    }
+    last=re.lastIndex;
+  }
+  if(last<line.length)push(line.slice(last),nlV);
+  return segs;
+}
+function djSpeakLine(line,ctx){
+  var multi=DJPIPER.ok&&!IS_DISPLAY&&(CFG.djEngine==='piper'||(CFG.djEngine||'auto')==='auto')&&(CFG.djTitleLang||'auto')!=='off';
+  if(multi){var segs=djLineSegs(line,ctx); if(segs&&segs.length){djSpeakPiperSegs(segs);return;}}
+  djSpeak(djFill(line,ctx));
+}
+function djSpeakPiperSegs(segs){
+  try{ if(djAudio){djAudio.onended=djAudio.onerror=null;djAudio.pause();djAudio=null;} }catch(e){}
+  try{ if('speechSynthesis' in window)speechSynthesis.cancel(); }catch(e){}
+  djDuck(true);
+  var handled=false;
+  function fail(){ if(handled)return; handled=true; djDuck(false); djSpeakBrowser(segs.map(function(s){return s.t;}).join(' ')); }
+  fetch('say2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rate:CFG.djRate||1,segs:segs})})
+    .then(function(r){ if(!r.ok)throw 0; return r.blob(); })
+    .then(function(b){
+      var url=URL.createObjectURL(b), a=new Audio(url); djAudio=a;
+      a.onended=function(){ if(handled)return; handled=true; djDuck(false); try{URL.revokeObjectURL(url);}catch(e){} };
+      a.onerror=fail;
+      a.play().catch(fail);
+    }).catch(fail);
 }
 function djFill(t,ctx){return String(t).replace(/\{(\w+)\}/g,function(_,k){return ctx[k]!=null?ctx[k]:'';});}
 function djPick(cat){var a=DJLINES[cat]||[];return a.length?a[Math.floor(Math.random()*a.length)]:'';}
@@ -2257,11 +2430,12 @@ function djAnnounce(){
   if(t.reqBy&&DJLINES.shout.length){line=djPick('shout');}                 // shoutout: altijd
   else if(Math.random()<((CFG.djChat||0)/100)){                             // praatgraagheid
     var r=Math.random();
-    if(r<0.55)line=djPick('intro');
-    else if(r<0.78&&nx)line=djPick('next');
+    if(djPrev&&DJLINES.back.length&&r<0.42)line=djPick('back');            // afkondiging vorige + door naar nu (als een echte DJ)
+    else if(r<0.72)line=djPick('intro');
+    else if(r<0.86&&nx)line=djPick('next');
     else line=djPick('filler');
   }
-  if(line){var out=djFill(line,ctx);setTimeout(function(){djSpeak(out);},700);}
+  if(line){var lc=line;setTimeout(function(){djSpeakLine(lc,ctx);},700);}
   djPrev=t;
 }
 function startBus(){
@@ -2339,6 +2513,7 @@ function startBus(){
         CFG[m.key]=m.value;saveCfg();
         applyTitle();applyCfg();hueStart();funStart();updateQr();renderPlugList();
         if(!CFG.fade)restoreVol();
+        if(m.key==='audioServer')setAudioProc(CFG.audioServer);   // telefoon-toggle -> processor op de server aan/uit
         if(stageMode&&['catStage','fotoShow','milk','plugVis','plugOff'].indexOf(m.key)>-1)pickStageMode();
         if(!IS_DISPLAY){try{bindCfgUI();}catch(e){}}
       }
@@ -2414,7 +2589,9 @@ function startBus(){
     };
   }catch(e){}
 }
+function setAudioProc(on){if(!IS_DISPLAY)fetch('audioproc?on='+(on?1:0)).catch(function(){});}  // native audio-processor aan/uit op de server
 loadCfg();applyTitle();applyCfg();bindCfgUI();showControls();loadPlayed();loadPlayedSig();hueStart();funStart();initAudio();loadVids();loadFotos();loadFunny();loadVisualPlugins();djLoad();djLoadVoices();if(!GIFS.length)funLoadGifs();requestAnimationFrame(catLoop);startBus();setTimeout(sendCfgState,1200);
+setAudioProc(CFG.audioServer);   // bij opstarten: alleen aan als jij dat eerder koos (standaard uit)
 if(!IS_DISPLAY)setInterval(sendCfgState,10000);
 if(!IS_DISPLAY){
   updateDash();

@@ -4,6 +4,7 @@ package main
 
 import (
 	"math"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -11,13 +12,27 @@ import (
 	"github.com/moutend/go-wca/pkg/wca"
 )
 
-// startLoopbackEnergy vangt continu het systeem-uitgangsgeluid op (WASAPI loopback)
-// en roept cb(energy 0..1) aan. Bij fouten wordt netjes opnieuw geprobeerd.
+var audioProcOn int32
+
+// SetAudioProc zet de systeem-audio-processor aan of uit (vanuit de client).
+func SetAudioProc(on bool) {
+	if on {
+		atomic.StoreInt32(&audioProcOn, 1)
+	} else {
+		atomic.StoreInt32(&audioProcOn, 0)
+	}
+}
+
+// startLoopbackEnergy vangt het systeemgeluid ALLEEN op wanneer audioProcOn aanstaat.
 func startLoopbackEnergy(cb func(float64)) {
 	go func() {
 		for {
-			loopbackOnce(cb)
-			time.Sleep(2 * time.Second)
+			if atomic.LoadInt32(&audioProcOn) == 1 {
+				loopbackOnce(cb)
+				time.Sleep(500 * time.Millisecond)
+			} else {
+				time.Sleep(300 * time.Millisecond)
+			}
 		}
 	}()
 }
@@ -76,6 +91,9 @@ func loopbackOnce(cb func(float64)) {
 	last := time.Now()
 	fails := 0
 	for {
+		if atomic.LoadInt32(&audioProcOn) == 0 {
+			return
+		}
 		var data *byte
 		var frames, flags uint32
 		if acc.GetBuffer(&data, &frames, &flags, nil, nil) != nil {

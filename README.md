@@ -34,7 +34,9 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 📣 Naam-shoutout | "Speciaal verzoek van …" groot in beeld bij een goedgekeurd verzoek |
 | 🤳 Selfie-inzendingen | Gasten sturen een selfie (opgeslagen in selfies/), verschijnt als pop-up en in de fotoshow |
 | 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
-| 🎙️ Virtuele DJ | Spraak-DJ die nummers aankondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
+| 🎙️ Virtuele DJ | Spraak-DJ die nummers aankondigt, afkondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
+| 🗣️ Natuurlijke stem (Piper) | Optionele lokale, gratis, offline neurale stem; Engelse titels worden automatisch met een Engelse stem uitgesproken |
+| 🔉 Slim dempen | De muziek dempt of vloeit onder de stem tijdens aankondigingen (instelbaar: volledig / radiostijl / zacht) |
 | 🔊 Systeem-audio (app) | De .exe luistert zélf naar het Windows-systeemgeluid (WASAPI-loopback) en laat álle visuals op de échte muziek meelopen — ook YouTube en Spotify — **zonder** tab/scherm te delen en zonder toestemmingsvenster |
 | 🎚️ Audio-reactief (browser) | Alternatief zonder de native processor: vangt de uitgaande audio op via tab-/schermdeling of mic |
 | 🎛️ BPM-meter | Op het admin-dashboard: live niveaubalk, beat-flits, gedetecteerde BPM én de actieve audio-bron — zo zie je meteen of het geluid echt binnenkomt |
@@ -143,6 +145,16 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | 💡 Philips Hue | Bridge zoeken/koppelen, lampen kiezen, effect (cyclus/pulserend/rustig), tempo, helderheid, flits |
 | Alle video's vooraf opzoeken | Zoekt alle ontbrekende video-ID's in één keer op |
 | Reset afgespeeld | Wist de doorgestreepte markeringen |
+
+### Natuurlijke DJ-stem (Piper) — optioneel
+
+Standaard gebruikt de DJ de (gratis) stem van de browser. Wil je een veel natuurlijkere, **offline** stem, installeer dan Piper (eenmalig):
+
+1. Download `piper_windows_amd64.zip` van [github.com/rhasspy/piper/releases](https://github.com/rhasspy/piper/releases) en pak de inhoud uit in de map `piper` (naast de exe), zodat er `piper.exe` staat.
+2. Download één of meer stemmen (`.onnx` + `.onnx.json`) van [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/nl) en zet ze óók in de map `piper`.
+3. Herstart de Jukebox. In ⚙ → Virtuele DJ kies je de DJ-stem, een aparte Engelse stem voor titels, en of titels automatisch in de juiste taal klinken.
+
+Zie ook `piper/LEES MIJ.txt`. Zonder Piper blijft de browserstem gewoon werken.
 
 ### De mappen
 
