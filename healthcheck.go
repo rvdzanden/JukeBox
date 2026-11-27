@@ -56,11 +56,12 @@ func urlReachable(u string, timeout time.Duration) (bool, time.Duration) {
 
 func handleHealthcheck(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Mp3        []string `json:"mp3"`
-		DjOn       bool     `json:"djOn"`
-		Engine     string   `json:"engine"`
-		PiperVoice string   `json:"piperVoice"`
-		Spotify    int      `json:"spotify"`
+		Mp3         []string `json:"mp3"`
+		DjOn        bool     `json:"djOn"`
+		Engine      string   `json:"engine"`
+		PiperVoice  string   `json:"piperVoice"`
+		XttsSpeaker string   `json:"xttsSpeaker"`
+		Spotify     int      `json:"spotify"`
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	json.Unmarshal(body, &req)
@@ -120,9 +121,13 @@ func handleHealthcheck(w http.ResponseWriter, r *http.Request) {
 				if h, err := xttsGetHealth(1500 * time.Millisecond); err == nil {
 					switch {
 					case h.OK:
-						xs, xd = "ok", fmt.Sprintf("draait op %s, %d ingebouwde + %d eigen stemmen", h.Device, len(h.Speakers), len(h.Custom))
-						if h.Device == "cpu" {
-							xs, xd = "warn", "draait op de CPU (geen CUDA) — traag"
+						if d, err := xttsProbe(req.XttsSpeaker); err != nil {
+							xs, xd = "fail", "server draait, maar spreken mislukt: "+err.Error()
+						} else {
+							xs, xd = "ok", fmt.Sprintf("draait op %s, proefzin in %d ms (%d ingebouwde + %d eigen stemmen)", h.Device, d.Milliseconds(), len(h.Speakers), len(h.Custom))
+							if h.Device == "cpu" {
+								xs, xd = "warn", "draait op de CPU (geen CUDA) — traag"
+							}
 						}
 					case h.Loading:
 						xs, xd = "warn", "model wordt nog geladen…"
@@ -132,6 +137,9 @@ func handleHealthcheck(w http.ResponseWriter, r *http.Request) {
 				} else if req.Engine == "xtts" {
 					go ensureXtts()
 					xs, xd = "warn", "server draait nog niet — wordt nu gestart (DJ gebruikt zolang Piper)"
+					if le := xttsLogError(); le != "" {
+						xs, xd = "fail", "server start niet: "+le
+					}
 				} else {
 					xs, xd = "off", "geïnstalleerd, niet in gebruik"
 				}

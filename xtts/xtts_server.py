@@ -96,11 +96,16 @@ def load_model(fake):
             pass
     except EOFError:
         # het model is nog niet gedownload/geaccepteerd en er is geen console om akkoord te vragen
-        log("Model nog niet gedownload of licentie nog niet geaccepteerd: start installeer-xtts.bat")
+        log("FOUT: model nog niet gedownload of licentie nog niet geaccepteerd: start installeer-xtts.bat")
         state.update(ok=False, loading=False, error="model nog niet gedownload of licentie niet geaccepteerd: start installeer-xtts.bat")
+        time.sleep(2)
+        os._exit(1)
     except Exception as e:
         traceback.print_exc()
         state.update(ok=False, loading=False, error=str(e))
+        log("FOUT bij laden: %s - server stopt (de jukebox probeert het later opnieuw)" % e)
+        time.sleep(2)
+        os._exit(1)
 
 
 def latents_for(speaker):

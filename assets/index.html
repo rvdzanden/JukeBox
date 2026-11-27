@@ -1938,7 +1938,7 @@ function runChecks(){
   if(!CFG.dj)add('Virtuele DJ','DJ','off','uit');
   // --- server-kant ---
   var srv=fetch('healthcheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      mp3:mp3.map(function(t){return t.src;}),djOn:!!CFG.dj,engine:CFG.djEngine||'piper',piperVoice:CFG.djVoicePiper||'',
+      mp3:mp3.map(function(t){return t.src;}),djOn:!!CFG.dj,engine:CFG.djEngine||'piper',piperVoice:CFG.djVoicePiper||'',xttsSpeaker:CFG.xttsSpeaker||'',
       spotify:TRACKS.filter(function(t){return t.type==='spotify';}).length})})
     .then(function(r){return r.json();}).then(function(list){(list||[]).forEach(function(c){add(c.group,c.label,c.status,c.detail);});})
     .catch(function(){add('Systeem','Jukebox-server','fail','geen antwoord van de server');});
@@ -2848,9 +2848,10 @@ function djXttsUI(){
   var st=document.getElementById('sXttsStat'), sel=document.getElementById('sXttsSpk');
   if(st){
     if(!DJX.installed)st.innerHTML='<b style="color:#ff8080">Niet geïnstalleerd</b> — start <b>installeer-xtts.bat</b> in de map “xtts” naast de jukebox. Tot die tijd praat de DJ met Piper.';
+    else if(DJX.ok&&DJX.lastError)st.innerHTML='XTTS draait, maar <b style="color:#ff8080">spreken mislukte</b> ('+Math.round((DJX.lastErrorAgo||0)/60)+' min geleden): '+esc(DJX.lastError)+' — de DJ gebruikte Piper.';
     else if(DJX.ok)st.innerHTML='XTTS: <b style="color:var(--accent2)">klaar</b> ✔ op '+(DJX.device==='cuda'?'de GPU':DJX.device)+' — '+(DJX.speakers||[]).length+' ingebouwde stemmen'+((DJX.custom||[]).length?', '+DJX.custom.length+' eigen':'');
     else if(DJX.loading||DJX.running)st.innerHTML='XTTS <b>start op…</b> (model laden duurt 20–40 s). Zolang praat de DJ met Piper.';
-    else st.innerHTML='XTTS draait niet'+(DJX.error?' ('+esc(DJX.error)+')':'')+' — wordt automatisch gestart. Zie xtts\\xtts.log bij problemen.';
+    else st.innerHTML='XTTS draait niet'+(DJX.error?': <b style="color:#ff8080">'+esc(DJX.error)+'</b>':'')+' — wordt automatisch opnieuw gestart. Zie xtts\\xtts.log.';
   }
   if(sel){
     var opts=(DJX.custom||[]).map(function(c){return ['eigen:'+c,'🎤 Eigen: '+c.replace(/\.[a-z0-9]+$/i,'')];})
@@ -2883,6 +2884,7 @@ function djFetch(segs,engine){
   // XTTS mislukt? Dan dezelfde tekst met Piper (met de Piper-stemmen per taal).
   return run('xtts',segs).catch(function(e){
     DJX.ok=false; djXttsPoll();
+    if(Date.now()-(djFetch._warned||0)>60000){djFetch._warned=Date.now();toast('🎙️ XTTS lukte niet — DJ praat even met Piper (zie Instellingen → Virtuele DJ)');}
     if(!DJPIPER.ok)throw e;
     var nlV=CFG.djVoicePiper||'', enV=CFG.djVoicePiperEn||nlV;
     return run('piper',segs.map(function(sg){return {t:sg.t,lang:sg.lang,voice:sg.lang==='en'?enV:nlV};}));

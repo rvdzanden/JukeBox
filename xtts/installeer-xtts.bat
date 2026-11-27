@@ -36,7 +36,7 @@ if not exist ".venv\Scripts\python.exe" (
 
 echo [3/4] PyTorch (CUDA) en Coqui TTS installeren... dit duurt even.
 "uv\uv.exe" pip install --python .venv\Scripts\python.exe torch==2.7.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu126 || goto :fout
-"uv\uv.exe" pip install --python .venv\Scripts\python.exe coqui-tts==0.28.0 six || goto :fout
+"uv\uv.exe" pip install --python .venv\Scripts\python.exe coqui-tts==0.28.0 transformers==4.57.6 six || goto :fout
 
 echo.
 echo [4/4] XTTS-v2-model downloaden (ca. 1,9 GB).
@@ -47,6 +47,7 @@ echo  Lees: https://coqui.ai/cpml.txt
 echo  Je wordt zo gevraagd of je akkoord gaat: typ y en Enter.
 echo.
 ".venv\Scripts\python.exe" xtts_server.py --download-only || goto :fout
+echo ok> .geinstalleerd
 
 echo.
 ".venv\Scripts\python.exe" -c "import torch;print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'GEEN - XTTS draait dan op de CPU (traag)')"
