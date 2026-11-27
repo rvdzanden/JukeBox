@@ -548,6 +548,14 @@
       <h3>🌈 Visuals</h3><p class="pdesc">Wat er in beeld komt bij mp3's en Spotify (waar geen videoclip is), en hoe alles op de muziek meebeweegt.</p>
       <div class="grid">
         <div class="set wide">
+          <div class="lbl"><b>🥁 Beat-synchronisatie</b></div>
+          <div class="desc">Alle visuals, de kat, de scrolltekst en Hue volgen dezelfde beat. Bij mp3's komt die uit een vooraf berekend beat-raster (exact, ook op de beamer); bij YouTube/Spotify uit de systeem-audio hieronder.</div>
+          <div class="extra"><span id="sBeatDot" style="display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--accent);box-shadow:0 0 16px var(--accent);opacity:.2"></span>
+            <span id="sBeatLive" style="font-size:13.5px;color:var(--dim)">…</span></div>
+          <div class="extra"><span class="k">Beat-correctie beeld</span><input type="range" id="sBeatOff" min="-250" max="250" step="10" style="flex:1"><span id="sBeatOffVal" style="font-size:12px;color:var(--dim);width:120px;text-align:right"></span></div>
+          <div class="desc">Knippert het bolletje niet precies op de kick? Schuif naar + als het beeld achterloopt (bijv. een beamer of tv met vertraging), naar − als het voorloopt.</div>
+        </div>
+        <div class="set wide">
           <div class="lbl"><b>🔊 Meebewegen op de echte muziek (systeem-audio)</b><label class="sw"><input type="checkbox" id="sAudioServer"><i></i></label></div>
           <div class="desc">De jukebox-app luistert zelf naar het systeemgeluid van Windows; kat, Milkdrop, plugins, scrolltekst en de BPM-meter lopen dan mee op álle bronnen (ook YouTube en Spotify). Uit = alleen bij mp3's echte beat, anders een vast feestritme.</div>
         </div>
@@ -588,10 +596,10 @@
         </div>
         <div class="set">
           <div class="lbl"><b>🎚️ Volume gelijktrekken (mp3)</b><label class="sw"><input type="checkbox" id="sNorm"><i></i></label></div>
-          <div class="desc">Meet de luidheid van elke mp3 (zoals de omroepnorm, in LUFS) en zet hem even hard als de rest. YouTube doet dit al zelf; zo passen je eigen mp3's er netjes tussen.</div>
+          <div class="desc">Meet de luidheid van elke mp3 (zoals de omroepnorm, in LUFS) en zet hem even hard als de rest. YouTube doet dit al zelf; zo passen je eigen mp3's er netjes tussen. Dezelfde analyse levert ook het beat-raster voor de visuals.</div>
           <div class="extra"><span class="k">Doelvolume</span>
             <select id="sNormTarget"><option value="-16">Rustiger (-16 LUFS)</option><option value="-14">Zoals YouTube (-14 LUFS)</option><option value="-11">Harder (-11 LUFS)</option></select></div>
-          <div class="extra"><button class="btn" id="sNormAll" style="padding:8px 12px;font-size:13px">🎚️ Alle mp3's vooraf meten</button><span id="sNormStat" style="font-size:12px;color:var(--dim)"></span></div>
+          <div class="extra"><button class="btn" id="sNormAll" style="padding:8px 12px;font-size:13px">🎚️ Alle mp3's vooraf analyseren</button><span id="sNormStat" style="font-size:12px;color:var(--dim)"></span></div>
         </div>
         <div class="set">
           <div class="lbl"><b>🎧 Auto-DJ</b><label class="sw"><input type="checkbox" id="sAutoDJ"><i></i></label></div>
@@ -717,8 +725,10 @@
           </div>
           <div class="desc" id="sHueStat" style="margin-top:6px"></div>
           <div class="extra" id="sHueLights"></div>
-          <div class="extra dep"><span class="k">Effect</span><select id="sHueMode"><option value="cycle">Kleurencyclus</option><option value="pulse">Pulserend</option><option value="song">Rustig per nummer</option></select>
-            <span class="k" style="min-width:0">Tempo</span><select id="sHueTempo"><option value="2000">Langzaam</option><option value="1000">Normaal</option><option value="500">Snel</option></select></div>
+          <div class="extra dep"><span class="k">Effect</span><select id="sHueMode"><option value="beat">Op de beat (aanbevolen)</option><option value="pulse">Pulserend op de beat</option><option value="cycle">Kleurencyclus (vast tempo)</option><option value="song">Rustig per nummer</option></select>
+            <span class="k" style="min-width:0">Tempo (cyclus)</span><select id="sHueTempo"><option value="2000">Langzaam</option><option value="1000">Normaal</option><option value="500">Snel</option></select></div>
+          <div class="extra dep"><span class="k">Lamp-vertraging</span><input type="range" id="sHueLat" min="0" max="400" step="10" style="flex:1"><span id="sHueLatVal" style="font-size:12px;color:var(--dim);width:96px;text-align:right"></span></div>
+          <div class="desc">Hue-lampen reageren ~100 ms traag; het commando gaat zoveel eerder weg. Lopen de lampen achter de muziek aan, schuif dit omhoog.</div>
           <div class="extra dep"><span class="k">Helderheid</span><input type="range" id="sHueBri" min="30" max="254" style="flex:1">
             <label style="font-size:12px;display:flex;align-items:center;gap:5px"><input type="checkbox" id="sHueFlash"> Flits bij wissel</label></div>
         </div>
@@ -853,43 +863,164 @@ function hueSongFlash(){
   if(!CFG.hueOn||!CFG.hueFlash||!CFG.hueUser)return;
   (CFG.hueLights||[]).forEach(function(id){hueSet(id,{on:true,bri:254,sat:0,transitiontime:0});});
 }
-function hueStart(){hueStop();if(IS_DISPLAY)return;if(CFG.hueOn&&CFG.hueUser)hueT=setInterval(hueTick,CFG.hueTempo);}
+// Op de beat: de lampen schakelen precies op de tel. Omdat een Hue-lamp ~100 ms
+// nodig heeft, sturen we het commando zoveel eerder (instelbaar). Max ~9 commando's
+// per seconde naar de bridge: bij veel lampen/hoog tempo schakelen we om de 2 of 4 tellen.
+var hueBeatT=null, hueVPrev=0, hueStep=0, hueBeatN=0;
+function hueBeatTick(){
+  if(!CFG.hueOn||!CFG.hueUser||!CFG.hueIp)return;
+  var ids=CFG.hueLights||[];if(!ids.length)return;
+  var per=60000/(BEAT.bpm||124), lead=(parseFloat(CFG.hueLatencyMs)||0)/per;
+  var vp=BEAT.phase+lead; vp-=Math.floor(vp);
+  if(vp<hueVPrev-0.5){
+    hueBeatN++;
+    var every=Math.pow(2,Math.ceil(Math.log2(Math.max(1,ids.length*(1000/per)/9))));
+    if(hueBeatN%every===0){
+      hueStep++;
+      var t=TRACKS[idx]||{title:'',artist:''}, base=hueHash((t.artist||'')+(t.title||''))%65536, down=(hueStep%4===0);
+      ids.forEach(function(id,k){
+        if(CFG.hueMode==='pulse'){
+          var on=((hueStep+k)%2===0);
+          hueSet(id,{on:true,hue:(base+k*12000)%65536,sat:254,bri:on?CFG.hueBri:Math.max(20,Math.round(CFG.hueBri*0.25)),transitiontime:on?0:2});
+        } else {   // 'beat': nieuwe kleur per tel, extra fel op de eerste tel van de maat
+          hueSet(id,{on:true,hue:(base+hueStep*9000+k*21845)%65536,sat:down?200:254,bri:down?254:CFG.hueBri,transitiontime:0});
+        }
+      });
+    }
+  }
+  hueVPrev=vp;
+}
+function hueStart(){
+  hueStop();if(IS_DISPLAY)return;
+  if(!(CFG.hueOn&&CFG.hueUser))return;
+  if(CFG.hueMode==='beat'||CFG.hueMode==='pulse')hueBeatT=setInterval(hueBeatTick,15);
+  else hueT=setInterval(hueTick,CFG.hueTempo);
+}
 
-/* ---------- volume gelijktrekken (mp3) ----------
-   Meet per bestand de luidheid volgens ITU BS.1770 (K-filter + gating, ≈ LUFS) en
-   versterkt/verzwakt zodat mp3's even hard klinken als YouTube (≈ -14 LUFS). */
-var mp3Gain=null, LOUD={}, loudBusy={};
-try{LOUD=JSON.parse(localStorage.getItem('lola_loud')||'{}')||{};}catch(e){}
-function saveLoud(){
-  var ks=Object.keys(LOUD); if(ks.length>600)ks.slice(0,ks.length-600).forEach(function(k){delete LOUD[k];});
-  try{localStorage.setItem('lola_loud',JSON.stringify(LOUD));}catch(e){}
+/* ---------- analyse per mp3: luidheid + beat-raster ----------
+   Eén keer per bestand (vooraf voor de volgende nummers): het hele nummer wordt
+   gedecodeerd en
+   - de luidheid gemeten volgens ITU BS.1770 (K-filter + gating, ≈ LUFS), en
+   - de beat bepaald: onset-curve uit bas/mid/hoog, tempo via autocorrelatie,
+     beat-raster via dynamisch programmeren (zoals librosa/Ellis).
+   Het resultaat staat in analyse.json naast de exe, ook voor de beamer. */
+var mp3Gain=null, LOUD={}, loudBusy={}, ANA_V=3;
+fetch('analysis',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&typeof j==='object')for(var k in j)LOUD[k]=j[k];}).catch(function(){});
+function anaOk(src){var a=LOUD[src];return !!(a&&a.v===ANA_V);}
+function bandsMono(sig){return sig;}
+function analyseBeats(bands,sr,len){
+  // bands: [bas,mid,hoog] Float32Arrays (mono, gefilterd)
+  var hop=Math.round(sr/100), N=Math.floor(len/hop), w=[1,0.55,0.35];
+  var osf=new Float32Array(N), osfB=new Float32Array(N), osfM=new Float32Array(N), prev=[0,0,0];
+  for(var f=0;f<N;f++){
+    var on=0;
+    for(var b=0;b<3;b++){
+      var d=bands[b],s=0,o=f*hop;
+      for(var j=0;j<hop;j++){var v=d[o+j];s+=v*v;}
+      var l=Math.log10(s/hop+1e-9), df=l-prev[b];
+      if(df>0){on+=w[b]*df;if(b===0)osfB[f]=df;else if(b===1)osfM[f]=df;}
+      prev[b]=0.6*l+0.4*prev[b];
+    }
+    osf[f]=on;
+  }
+  if(N<400)return null;
+  // tempo: autocorrelatie op (max) 60 s uit het midden
+  var W=Math.min(N,6000), st=Math.floor((N-W)/2), seg=new Float32Array(W), mean=0,i,L;
+  for(i=0;i<W;i++){seg[i]=osf[st+i];mean+=seg[i];}mean/=W;
+  for(i=0;i<W;i++)seg[i]-=mean;
+  var minL=Math.floor(6000/190), maxL=Math.ceil(6000/70), ac=new Float32Array(2*maxL+2);
+  for(L=Math.floor(minL/2);L<ac.length;L++){var a=0;for(i=L;i<W;i++)a+=seg[i]*seg[i-L];ac[L]=a/(W-L);}
+  var prior=function(bpm){var x=Math.log2(bpm/120)/1.1;return Math.exp(-0.5*x*x);};
+  var best=-1e18,bestL=0,sum=0,sum2=0,cnt=0;
+  for(L=minL;L<=maxL;L++){
+    var sc=ac[L]+(2*L<ac.length?0.5*ac[2*L]:0)+(L%2===0?0.25*ac[L/2]:0);
+    sc*=prior(6000/L);sum+=sc;sum2+=sc*sc;cnt++;
+    if(sc>best){best=sc;bestL=L;}
+  }
+  var m=sum/cnt, sd=Math.sqrt(Math.max(sum2/cnt-m*m,1e-18)), conf=Math.max(0,Math.min(1,(best-m)/sd/6));
+  var oAt=function(arr,x){if(x<0||x>=N-1)return 0;var k=Math.floor(x),fr=x-k;return arr[k]+(arr[k+1]-arr[k])*fr;};
+  var comb=function(arr,end,p,n){var s=0,wt=1;for(var k=0;k<n;k++){var x=end-k*p;s+=wt*Math.max(oAt(arr,x),0.6*Math.max(oAt(arr,x-1),oAt(arr,x+1)));wt*=0.995;}return s;};
+  var endF=st+W-1, nB=function(p){return Math.floor(W/p);}, bestPh=function(arr,p){var bp=0,bs=-1;for(var ph=0;ph<p;ph+=0.5){var s=comb(arr,endF-ph,p,nB(p));if(s>bs){bs=s;bp=ph;}}return bp;};
+  // periode verfijnen (0,05 frame)
+  var P=bestL,bsc=-1;
+  for(var p=bestL-1;p<=bestL+1;p+=0.05){var s2=comb(osf,endF-bestPh(osf,p),p,nB(p));if(s2>bsc){bsc=s2;P=p;}}
+  // halve-tempo-check op de bas (kick op elke tel = dubbel tempo)
+  if(6000/(P/2)<=185){var ph0=bestPh(osf,P),on=comb(osfB,endF-ph0,P,nB(P)),off=comb(osfB,endF-ph0-P/2,P,nB(P));if(on>0&&off>=0.8*on)P/=2;}
+  // omgekeerd: te snel (hihats op de achtsten)? kick op de oneven tellen duidelijk zwakker -> half tempo
+  if(6000/P>150&&6000/(2*P)>=70){var ph2=bestPh(osfB,2*P),on2=comb(osfB,endF-ph2,2*P,nB(2*P)),off2=comb(osfB,endF-ph2-P,2*P,nB(2*P));if(on2>0&&off2<0.5*on2)P*=2;}
+  // beat-raster via dynamisch programmeren
+  var sdv=0;for(i=0;i<N;i++)sdv+=osf[i]*osf[i];sdv=Math.sqrt(sdv/N)||1;
+  var loc=new Float32Array(N), gw=[], gr=Math.round(P);
+  for(i=-gr;i<=gr;i++)gw.push(Math.exp(-0.5*Math.pow(i*32/P,2)));
+  for(i=0;i<N;i++){var a2=0;for(var g=0;g<gw.length;g++){var q=i+g-gr;if(q>=0&&q<N)a2+=gw[g]*osf[q]/sdv;}loc[i]=a2;}
+  var cum=new Float32Array(N), back=new Int32Array(N), lo=Math.round(2*P), hi=Math.round(P/2), tight=100;
+  for(i=0;i<N;i++){
+    var bv=-1e9,bi=-1;
+    for(var tau=i-lo;tau<=i-hi;tau++){if(tau<0)continue;var lr=Math.log((i-tau)/P),sc3=cum[tau]-tight*lr*lr;if(sc3>bv){bv=sc3;bi=tau;}}
+    cum[i]=loc[i]+(bi>=0?bv:0);back[i]=bi;
+  }
+  // laatste beat: hoogste cumulatieve score in de laatste periode
+  var lastI=N-1,lv=-1e9;for(i=Math.max(0,N-1-Math.round(P));i<N;i++)if(cum[i]>lv){lv=cum[i];lastI=i;}
+  var beats=[];for(i=lastI;i>=0;i=back[i])beats.push(i);beats.reverse();
+  // zwakke beats aan begin/eind (stilte/intro zonder ritme) wegknippen
+  var thr=0;for(i=0;i<beats.length;i++)thr+=loc[beats[i]];thr=0.25*thr/Math.max(1,beats.length);
+  while(beats.length&&loc[beats[0]]<thr)beats.shift();
+  while(beats.length&&loc[beats[beats.length-1]]<thr)beats.pop();
+  // Slotcontrole: liggen kick+snare op dit raster of een halve tel ernaast?
+  // (een baslijn of hihat op de tussentellen kan het raster verschuiven)
+  if(beats.length>8){
+    // snare/clap (mid) weegt het zwaarst: die valt in vrijwel alle genres op de tel (2 en 4)
+    var ks=function(x){var m2=0;for(var d=-2;d<=2;d++){var q=Math.round(x)+d;if(q>=0&&q<N)m2=Math.max(m2,osfM[q]+0.6*osfB[q]);}return m2;};
+    var sOn=0,sOff=0;
+    for(i=0;i+1<beats.length;i++){sOn+=ks(beats[i]);sOff+=ks((beats[i]+beats[i+1])/2);}
+    if(sOff>1.1*sOn){
+      var mids=[];
+      for(i=0;i+1<beats.length;i++){   // midden tussen twee beats, daarna op de dichtstbijzijnde klap leggen
+        var c0=Math.round((beats[i]+beats[i+1])/2),bq=c0,bv=-1;
+        for(var d=-3;d<=3;d++){var q=c0+d;if(q>=0&&q<N&&osf[q]>bv){bv=osf[q];bq=q;}}
+        mids.push(bq);
+      }
+      beats=mids;
+    }
+  }
+  return {bpm:Math.round(6000/P*100)/100,conf:Math.round(conf*100)/100,beats:beats.map(function(b){return Math.round(b*10)/1000;})};
 }
 function measureLoudness(src){
-  if(LOUD[src])return Promise.resolve(LOUD[src]);
+  if(anaOk(src))return Promise.resolve(LOUD[src]);
   if(loudBusy[src])return loudBusy[src];
   var OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext; if(!OAC)return Promise.resolve(null);
   var pr=fetch(encodeURI(src)).then(function(r){if(!r.ok)throw new Error('http');return r.arrayBuffer();})
   .then(function(buf){return new OAC(1,1,44100).decodeAudioData(buf);})
   .then(function(ab){
     var sr=ab.sampleRate, ch=Math.min(2,ab.numberOfChannels), len=ab.length;
-    var oc=new OAC(ch,len,sr), sn=oc.createBufferSource(); sn.buffer=ab;
-    var hp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=38;hp.Q.value=0.5;      // RLB-filter
-    var hs=oc.createBiquadFilter();hs.type='highshelf';hs.frequency.value=1681;hs.gain.value=4;   // K-shelf
-    sn.connect(hp);hp.connect(hs);hs.connect(oc.destination);sn.start();
-    return oc.startRendering().then(function(kb){
-      var pk=0,c,i;
-      for(c=0;c<ch;c++){var d0=ab.getChannelData(c);for(i=0;i<len;i++){var a=d0[i]<0?-d0[i]:d0[i];if(a>pk)pk=a;}}
-      var hop=Math.max(1,Math.round(0.1*sr)), segE=[];
-      var kd=[];for(c=0;c<ch;c++)kd.push(kb.getChannelData(c));
-      for(i=0;i+hop<=len;i+=hop){var e=0;for(c=0;c<ch;c++){var d=kd[c],sq=0;for(var j=i;j<i+hop;j++)sq+=d[j]*d[j];e+=sq/hop;}segE.push(e);}
+    // één render, 5 kanalen: K-gewogen L/R (luidheid) + bas/mid/hoog (mono, beat)
+    var oc=new OAC(5,len,sr), sn=oc.createBufferSource(); sn.buffer=ab;
+    var mg=oc.createChannelMerger(5), spl=oc.createChannelSplitter(2);
+    var kf=function(){var hp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=38;hp.Q.value=0.5;
+      var hs=oc.createBiquadFilter();hs.type='highshelf';hs.frequency.value=1681;hs.gain.value=4;hp.connect(hs);return [hp,hs];};
+    sn.connect(spl);
+    for(var c=0;c<2;c++){var k=kf();spl.connect(k[0],ch>1?c:0);k[1].connect(mg,0,c);}
+    var mono=oc.createGain();mono.channelCount=1;mono.channelCountMode='explicit';mono.channelInterpretation='speakers';sn.connect(mono);
+    var bq=function(type,f){var x=oc.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=0.707;return x;};
+    var chains=[[bq('lowpass',150),bq('lowpass',150)],[bq('highpass',300),bq('lowpass',2500)],[bq('highpass',5000),bq('highpass',5000)]];
+    chains.forEach(function(chn,bi){mono.connect(chn[0]);chn[0].connect(chn[1]);chn[1].connect(mg,0,2+bi);});
+    mg.connect(oc.destination);sn.start();
+    return oc.startRendering().then(function(rb){
+      var pk=0,c2,i;
+      for(c2=0;c2<ch;c2++){var d0=ab.getChannelData(c2);for(i=0;i<len;i++){var a=d0[i]<0?-d0[i]:d0[i];if(a>pk)pk=a;}}
+      var hop=Math.max(1,Math.round(0.1*sr)), segE=[], kd=[rb.getChannelData(0),rb.getChannelData(ch>1?1:0)], nk=ch>1?2:1;
+      for(i=0;i+hop<=len;i+=hop){var e=0;for(c2=0;c2<nk;c2++){var d=kd[c2],sq=0;for(var j=i;j<i+hop;j++)sq+=d[j]*d[j];e+=sq/hop;}segE.push(e);}
       var L=function(z){return -0.691+10*Math.log10(Math.max(z,1e-12));};
-      var blocks=[];for(i=0;i+4<=segE.length;i++)blocks.push((segE[i]+segE[i+1]+segE[i+2]+segE[i+3])/4);  // 400 ms, 75% overlap
-      var abs=blocks.filter(function(z){return L(z)>-70;}); if(!abs.length)return null;
-      var mean=abs.reduce(function(a,b){return a+b;},0)/abs.length, rel=L(mean)-10;
-      var kept=abs.filter(function(z){return L(z)>rel;});
-      var lufs=L(kept.reduce(function(a,b){return a+b;},0)/kept.length);
-      var res={lufs:Math.round(lufs*10)/10,pk:Math.round(pk*1000)/1000};
-      LOUD[src]=res;saveLoud();return res;
+      var blocks=[];for(i=0;i+4<=segE.length;i++)blocks.push((segE[i]+segE[i+1]+segE[i+2]+segE[i+3])/4);
+      var abs=blocks.filter(function(z){return L(z)>-70;});
+      var lufs=null;
+      if(abs.length){var mean=abs.reduce(function(a,b){return a+b;},0)/abs.length, rel=L(mean)-10;
+        var kept=abs.filter(function(z){return L(z)>rel;});lufs=Math.round(L(kept.reduce(function(a,b){return a+b;},0)/kept.length)*10)/10;}
+      var bt=null;try{bt=analyseBeats([rb.getChannelData(2),rb.getChannelData(3),rb.getChannelData(4)],sr,len);}catch(e){}
+      var res={v:ANA_V,lufs:lufs,pk:Math.round(pk*1000)/1000,bpm:bt?bt.bpm:0,conf:bt?bt.conf:0,beats:bt?bt.beats:[]};
+      LOUD[src]=res;
+      if(!IS_DISPLAY)fetch('analysis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({src:src,data:res})}).catch(function(){});
+      return res;
     });
   }).catch(function(){return null;}).then(function(r){delete loudBusy[src];return r;});
   loudBusy[src]=pr;return pr;
@@ -905,26 +1036,40 @@ function applyMp3Gain(src,slow){
   if(!mp3Gain||!audioCtx)return;
   try{mp3Gain.gain.setTargetAtTime(mp3GainFor(src),audioCtx.currentTime,slow?0.8:0.02);}catch(e){mp3Gain.gain.value=mp3GainFor(src);}
 }
-// Meet alvast het volgende mp3-nummer, zodat het meteen goed staat.
+// Analyseer alvast de volgende mp3's, zodat volume en beat meteen kloppen.
+// beamer: het beat-raster komt van de master (analyse.json); even opnieuw ophalen
+function anaRefresh(src,n){
+  fetch('analysis',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j[src])LOUD[src]=j[src];}).catch(function(){})
+    .then(function(){if(!anaOk(src)&&n<6)setTimeout(function(){anaRefresh(src,n+1);},3000);});
+}
 function measureUpcoming(){
-  if(IS_DISPLAY||!CFG.mp3Norm)return;
+  if(IS_DISPLAY)return;
   var p=order.indexOf(idx);
-  for(var k=1;k<=2;k++){var t=TRACKS[order[(p+k)%order.length]];if(t&&(t.type==='mp3')&&!LOUD[t.src]){measureLoudness(t.src);break;}}
+  for(var k=0;k<=2;k++){var t=TRACKS[order[(p+k)%order.length]];if(t&&(t.type==='mp3')&&!anaOk(t.src)){measureLoudness(t.src);break;}}
 }
 function measureAllMp3(){
   var st=document.getElementById('sNormStat');
-  var list=TRACKS.filter(function(t){return t.type==='mp3'&&!LOUD[t.src];}).map(function(t){return t.src;});
-  if(!list.length){if(st)st.textContent='Alle mp3\'s zijn al gemeten ('+TRACKS.filter(function(t){return t.type==='mp3';}).length+').';return;}
+  var list=TRACKS.filter(function(t){return t.type==='mp3'&&!anaOk(t.src);}).map(function(t){return t.src;});
+  if(!list.length){if(st)st.textContent='Alle mp3\'s zijn al geanalyseerd ('+TRACKS.filter(function(t){return t.type==='mp3';}).length+').';return;}
   var i=0,fail=0;
   (function step(){
-    if(i>=list.length){if(st)st.textContent='Klaar: '+(list.length-fail)+' gemeten'+(fail?', '+fail+' mislukt':'')+'.';return;}
-    if(st)st.textContent='Meten… '+(i+1)+'/'+list.length;
+    if(i>=list.length){if(st)st.textContent='Klaar: '+(list.length-fail)+' geanalyseerd (volume + beat)'+(fail?', '+fail+' mislukt':'')+'.';return;}
+    if(st)st.textContent='Analyseren… '+(i+1)+'/'+list.length;
     measureLoudness(list[i++]).then(function(r){if(!r)fail++;setTimeout(step,30);});
   })();
 }
-/* ---------- dansende kat ---------- */
-var audioCtx=null, analyser=null, freqArr=null, catE=0, catPhase=0, catLastTs=0;
-var remoteE=0, remoteET=0, srvE=0, srvET=0;
+
+/* ---------- beat-motor: één toestand voor alle visuals ----------
+   Bronnen (beste eerst):
+   1. mp3 met beat-raster  -> exacte fase uit de afspeelpositie (ook op de beamer)
+   2. systeem-audio (app)  -> BPM + tijdstip laatste beat van de server; de fase
+                              wordt hier vloeiend doorgerekend met de serverklok
+   3. feestritme           -> vast tempo, zodat er altijd iets beweegt
+   BEAT = {src,bpm,conf,phase(0..1),count,pulse(0..1),e,bass,mid,high,live} */
+var audioCtx=null, analyser=null, freqArr=null, catPhase=0, catLastTs=0;
+var AUD={t:0,e:0,b:0,m:0,h:0,bpm:0,c:0,bt:0,bp:0,srv:false}, AUDM={t:0,e:0,b:0,m:0,h:0};
+var BEAT={src:'feestritme',bpm:124,conf:0,phase:0,count:0,pulse:0,e:0,bass:0,mid:0,high:0,live:false};
+var srvET=0;   // laatste systeem-audio-bericht (feestcheck)
 function catInitAnalyser(){
   if(analyser||!audioEl)return;
   try{
@@ -932,77 +1077,100 @@ function catInitAnalyser(){
     var src=audioCtx.createMediaElementSource(audioEl);
     mp3Gain=audioCtx.createGain();
     analyser=audioCtx.createAnalyser();
-    analyser.fftSize=256;
+    analyser.fftSize=1024;analyser.smoothingTimeConstant=0.55;
     freqArr=new Uint8Array(analyser.frequencyBinCount);
     src.connect(mp3Gain);mp3Gain.connect(analyser);analyser.connect(audioCtx.destination);
   }catch(e){analyser=null;}
 }
-function catEnergy(ts){
-  var t=TRACKS[idx]||{};var type=t.type||'yt';
-  if(!IS_DISPLAY&&CFG.audioServer&&(Date.now()-srvET)<800){
-    catE=catE*0.5+srvE*0.5;return Math.min(1,catE*1.6);
-  }
-  if(type==='mp3'&&analyser&&!audioEl.paused&&!IS_DISPLAY){
-    analyser.getByteFrequencyData(freqArr);
-    var sum=0,n=10;
-    for(var i=1;i<=n;i++)sum+=freqArr[i];
-    var bass=(sum/n)/255;
-    catE=catE*0.6+bass*0.4;              // smoothing
-    return Math.min(1,catE*1.5);
-  }
-  if(IS_DISPLAY&&(Date.now()-remoteET)<700){
-    catE=catE*0.5+remoteE*0.5;
-    return Math.min(1,catE*1.5);
-  }
-  // vast feestritme 124 bpm
-  var beat=(ts/1000)*(124/60)*Math.PI*2;
-  return Math.pow((Math.sin(beat)+1)/2,2.2);
+// afspeelpositie, vloeiend doorgetrokken tussen de (grove) currentTime-updates
+var mtLast=-1,mtAt=0;
+function mediaTime(){
+  if(!audioEl)return 0;
+  var ct=audioEl.currentTime, now=performance.now();
+  if(ct!==mtLast){mtLast=ct;mtAt=now;return ct;}
+  return audioEl.paused?ct:ct+(now-mtAt)/1000*(audioEl.playbackRate||1);
 }
-// ---- BPM-meter (bewijs dat de audio echt binnenkomt) ----
-var SRCLBL={systeem:'🔊 systeem-audio (app)',mp3:'🎵 mp3-speler',remote:'📡 display',feestritme:'⏱️ feestritme (geen live audio)'};
-function energySource(){
-  if(!IS_DISPLAY&&CFG.audioServer&&(Date.now()-srvET)<800)return 'systeem';
-  var t=TRACKS[idx]||{};
-  if((t.type||'yt')==='mp3'&&analyser&&audioEl&&!audioEl.paused&&!IS_DISPLAY)return 'mp3';
-  if(IS_DISPLAY&&(Date.now()-remoteET)<700)return 'remote';
-  return 'feestritme';
+var bandAgc=[1e-3,1e-3,1e-3,1e-3];
+function mp3Bands(){
+  if(!analyser||!audioEl||audioEl.paused||IS_DISPLAY)return null;
+  analyser.getByteFrequencyData(freqArr);
+  var binHz=(audioCtx?audioCtx.sampleRate:44100)/analyser.fftSize, n=freqArr.length;
+  var band=function(f0,f1){var a=Math.max(0,Math.floor(f0/binHz)),b=Math.min(n-1,Math.ceil(f1/binHz)),s=0;for(var i=a;i<=b;i++)s+=freqArr[i];return s/((b-a+1)*255);};
+  var v=[band(30,150),band(300,2500),band(5000,14000)], out=[];
+  v.push((v[0]+v[1]+v[2])/3);
+  for(var i=0;i<4;i++){bandAgc[i]=Math.max(v[i],bandAgc[i]*0.997,1e-3);out.push(Math.min(1,v[i]/bandAgc[i]));}
+  return {b:out[0],m:out[1],h:out[2],e:out[3]};
 }
-var bpmBeats=[],bpmLastBeat=0,bpmAvg=0,bpmDisp=0,bpmPrevE=0,bpmFlash=0,bpmSrcPrev='';
-function bpmTick(ts,e){
-  bpmAvg=bpmAvg*0.92+e*0.08;
-  var thresh=bpmAvg*1.32+0.03, gap=ts-bpmLastBeat;
-  if(e>thresh&&e>bpmPrevE&&gap>320){
-    if(bpmLastBeat>0&&gap<2000){bpmBeats.push(gap);if(bpmBeats.length>10)bpmBeats.shift();}
-    bpmLastBeat=ts;bpmFlash=1;
-  }
-  bpmPrevE=e;bpmFlash*=0.86;
-  if(bpmBeats.length>=4){
-    var s=bpmBeats.slice().sort(function(a,b){return a-b;});
-    var med=s[Math.floor(s.length/2)], bpm=60000/med;
-    while(bpm<70)bpm*=2;while(bpm>170)bpm/=2;      // octaaf-correctie
-    bpmDisp=bpmDisp?bpmDisp*0.9+bpm*0.1:bpm;
-  }
+function beatOffsetS(){return (parseFloat(CFG.beatOffsetMs)||0)/1000;}
+function gridPhase(beats,t){
+  // binair zoeken in het beat-raster
+  var lo=0,hi=beats.length-1;
+  if(hi<1||t<beats[0]-2||t>beats[hi]+2)return null;
+  if(t<beats[0]){var p0=beats[1]-beats[0];return {phase:1-((beats[0]-t)/p0)%1,count:-1,period:p0};}
+  if(t>=beats[hi]){var p1=beats[hi]-beats[hi-1];var k=(t-beats[hi])/p1;return {phase:k%1,count:hi+Math.floor(k),period:p1};}
+  while(hi-lo>1){var mid=(lo+hi)>>1;if(beats[mid]<=t)lo=mid;else hi=mid;}
+  var per=beats[lo+1]-beats[lo];return {phase:(t-beats[lo])/per,count:lo,period:per};
 }
-function bpmMeter(ts){
+var beatPrevCount=null, beatLastTs=0, beatListeners=[];
+function onBeat(fn){beatListeners.push(fn);}
+function beatUpdate(ts){
+  var dt=Math.min(0.1,(ts-(beatLastTs||ts))/1000);beatLastTs=ts;
+  var t=TRACKS[idx]||{}, type=t.type||'yt', now=Date.now(), src='feestritme', ph=null, bpm=BEAT.bpm, conf=0, cnt=0, bands=null;
+  var a=LOUD[t.src];
+  // 1. mp3 met raster
+  if(type==='mp3'&&a&&a.beats&&a.beats.length>8&&audioEl&&!audioEl.paused){
+    var g=gridPhase(a.beats,mediaTime()+beatOffsetS());
+    if(g){ph=g.phase;cnt=g.count;bpm=a.bpm||60/g.period;conf=Math.max(0.5,a.conf||0);src='mp3';}
+  }
+  // 2. systeem-audio van de app
+  var audFresh=(now-AUD.t)<1500;
+  if(ph===null&&audFresh&&AUD.bpm>0&&AUD.c>=0.12&&AUD.bp>0){
+    var sn=(typeof serverNow==='function'?serverNow():now)+(parseFloat(CFG.beatOffsetMs)||0);
+    var nb=(sn-AUD.bt)/AUD.bp;
+    ph=nb-Math.floor(nb);cnt=Math.floor(nb)+Math.round(AUD.bt/AUD.bp);bpm=AUD.bpm;conf=AUD.c;src='systeem';
+  }
+  // banden
+  if(type==='mp3'&&!IS_DISPLAY)bands=mp3Bands();
+  if(!bands&&audFresh&&AUD.srv)bands={b:AUD.b,m:AUD.m,h:AUD.h,e:AUD.e};
+  if(!bands&&(now-AUDM.t)<1000)bands={b:AUDM.b,m:AUDM.m,h:AUDM.h,e:AUDM.e};
+  // 3. feestritme (of laatste bekende tempo vrij doorlopen)
+  if(ph===null){
+    var fb=(BEAT.live&&BEAT.bpm)?BEAT.bpm:124;
+    var x=BEAT.phase+dt*fb/60;cnt=BEAT.count+(x>=1?1:0);ph=x-Math.floor(x);bpm=fb;src=bands?'energie':'feestritme';
+  }
+  var sm=function(o,n,k){return o+(n-o)*Math.min(1,k*dt);};
+  BEAT.src=src;BEAT.live=src==='mp3'||src==='systeem';
+  BEAT.bpm=BEAT.live?bpm:BEAT.bpm;BEAT.conf=sm(BEAT.conf,conf,4);
+  // nieuwe tel = fase klapt om (robuust, ook als het tempo intussen bijgestuurd wordt)
+  if(beatPrevCount!==null&&ph<beatPrevCount-0.5){BEAT.count++;beatListeners.forEach(function(fn){try{fn(BEAT);}catch(e){}});}
+  beatPrevCount=ph;BEAT.phase=ph;
+  BEAT.pulse=Math.exp(-ph*6);   // 1 precies op de tel, snel wegzakkend
+  if(bands){BEAT.bass=sm(BEAT.bass,bands.b,18);BEAT.mid=sm(BEAT.mid,bands.m,18);BEAT.high=sm(BEAT.high,bands.h,22);BEAT.e=sm(BEAT.e,bands.e,15);}
+  else{var fake=Math.pow(BEAT.pulse,0.8);BEAT.bass=fake*0.9;BEAT.mid=0.35+0.2*fake;BEAT.high=0.3;BEAT.e=0.4+0.4*fake;}
+}
+// Oude 0..1-energie voor bestaande visuals/plugins: kick-gevoel = puls x bas
+function catEnergy(){var p=BEAT.pulse, b=BEAT.bass;return Math.min(1,BEAT.live||BEAT.src==='energie'?0.25*b+0.75*p*(0.35+0.65*b):Math.pow((Math.cos(BEAT.phase*2*Math.PI)+1)/2,2.2));}
+function energySource(){return BEAT.src==='energie'?'mp3':BEAT.src;}
+var SRCLBL={systeem:'🔊 systeem-audio (app)',mp3:'🎵 mp3 (beat-raster)',energie:'🎵 mp3 (nog geen beat-analyse)',feestritme:'⏱️ feestritme (geen live audio)'};
+var bpmDisp=0;
+function bpmMeter(){
   var val=document.getElementById('bpmVal');if(!val)return;
-  var e=catEnergy(ts), src=energySource();
-  if(src!==bpmSrcPrev){bpmBeats=[];bpmDisp=0;bpmLastBeat=0;bpmSrcPrev=src;}  // reset bij bronwissel
-  var live=src!=='feestritme';
-  if(live)bpmTick(ts,e);
-  var card=document.getElementById('dbpm');if(card)card.classList.toggle('nolive',!live);
-  var lvl=document.getElementById('bpmlvl');if(lvl)lvl.style.width=Math.round(Math.min(1,e)*100)+'%';
-  val.textContent=(live&&bpmDisp)?Math.round(bpmDisp):'--';
-  var se=document.getElementById('bpmSrc');if(se)se.textContent=SRCLBL[src]||src;
-  var dot=document.getElementById('bpmDot');if(dot)dot.style.opacity=(0.25+bpmFlash*0.75).toFixed(2);
+  bpmDisp=BEAT.live?BEAT.bpm:0;
+  var card=document.getElementById('dbpm');if(card)card.classList.toggle('nolive',!BEAT.live);
+  var lvl=document.getElementById('bpmlvl');if(lvl)lvl.style.width=Math.round(Math.min(1,BEAT.bass)*100)+'%';
+  val.textContent=BEAT.live?(BEAT.bpm>=100?Math.round(BEAT.bpm):BEAT.bpm.toFixed(1)):'--';
+  var se=document.getElementById('bpmSrc');if(se)se.textContent=(SRCLBL[BEAT.src]||BEAT.src)+(BEAT.live?' · zekerheid '+Math.round(BEAT.conf*100)+'%':'');
+  var dot=document.getElementById('bpmDot');if(dot)dot.style.opacity=(0.2+BEAT.pulse*0.8).toFixed(2);
+  var lv=document.getElementById('sBeatLive');
+  if(lv)lv.innerHTML=BEAT.live?'<b style="color:var(--accent2)">'+BEAT.bpm.toFixed(1)+' BPM</b> · '+(SRCLBL[BEAT.src]||BEAT.src)+' · zekerheid '+Math.round(BEAT.conf*100)+'%':'Geen live beat — '+(SRCLBL[BEAT.src]||'');
+  var bd=document.getElementById('sBeatDot');if(bd){bd.style.opacity=(0.15+BEAT.pulse*0.85).toFixed(2);bd.style.transform='scale('+(0.8+BEAT.pulse*0.5)+')';}
 }
 function catLoop(ts){
   requestAnimationFrame(catLoop);
-  try{bpmMeter(ts);}catch(e){}
+  try{beatUpdate(ts);}catch(e){}
+  try{bpmMeter();}catch(e){}
   var mw=document.getElementById('marqwave');
-  if(mw){
-    var em=catEnergy(ts);
-    mw.style.transform='translateY('+(-em*8)+'px) scale('+(1+em*0.10)+')';
-  }
+  if(mw){var em=catEnergy();mw.style.transform='translateY('+(-em*9)+'px) scale('+(1+em*0.10)+')';}
   var el=document.getElementById('cat');
   var visible=CFG.cat||catBig;
   if(!visible){el.classList.remove('on');el.classList.remove('big');return;}
@@ -1010,28 +1178,26 @@ function catLoop(ts){
   el.classList.toggle('big',catBig);
   var w=catBig?Math.round(Math.min(window.innerHeight*0.58,window.innerWidth*0.42)):Math.round(190*CFG.catSize/100);
   var img=document.getElementById('catgifimg'), svg=el.querySelector('svg');
+  var p=BEAT.phase, e=catEnergy(), side=(BEAT.count%2)?1:-1, amp=0.45+0.55*Math.max(BEAT.bass,BEAT.live?0:0.6);
   if(CATGIFS.length){
     if(!img.src)catPickGif();
     svg.style.display='none';img.style.display='block';
     img.style.height=w+'px';
-    var eG=catEnergy(ts);
-    img.style.transform='translateY('+(-eG*20)+'px) scale('+(1+eG*0.12)+') rotate('+(Math.sin(catPhase)*5)+'deg)';
-    catPhase+=((ts-catLastTs)/1000||0)*(2+eG*6);catLastTs=ts;
+    // sprongetje op de tel, wiegen van links naar rechts per tel
+    img.style.transform='translateY('+(-e*22)+'px) scale('+(1+e*0.12)+') rotate('+(side*Math.sin(p*Math.PI)*6*amp)+'deg)';
     return;
   }
   img.style.display='none';svg.style.display='block';
   svg.setAttribute('width',w);
-  var dt=(ts-catLastTs)/1000;catLastTs=ts;
-  catPhase+=dt*(2+catEnergy(ts)*6);
-  var e=catEnergy(ts);
-  var bounce=-e*16;
-  var squash=1-e*0.07;
+  var bounce=-e*18, squash=1-e*0.08;
   document.getElementById('catAll').style.transform='translateY('+bounce+'px) scaleY('+squash+')';
-  document.getElementById('catHead').style.transform='rotate('+(Math.sin(catPhase*1.1)*7)+'deg)';
-  var arm=22+e*55;
-  document.getElementById('catArmL').style.transform='rotate('+(-Math.max(0,Math.sin(catPhase))*arm)+'deg)';
-  document.getElementById('catArmR').style.transform='rotate('+(Math.max(0,Math.sin(catPhase+Math.PI))*arm)+'deg)';
-  document.getElementById('catTail').style.transform='rotate('+(Math.sin(catPhase*0.8)*18)+'deg)';
+  // hoofd knikt op de halve tellen, armen om en om per tel, staart zwiept per 2 tellen
+  document.getElementById('catHead').style.transform='rotate('+(Math.sin(p*2*Math.PI*2)*6*amp+side*3)+'deg)';
+  var arm=20+60*amp*Math.sin(p*Math.PI);
+  document.getElementById('catArmL').style.transform='rotate('+(-(side<0?arm:12))+'deg)';
+  document.getElementById('catArmR').style.transform='rotate('+((side>0?arm:12))+'deg)';
+  var tp=((BEAT.count%2)+p)/2;
+  document.getElementById('catTail').style.transform='rotate('+(Math.sin(tp*2*Math.PI)*20)+'deg)';
 }
 /* ---------- stage (mp3/spotify visual) ---------- */
 var VIDS=[], stageT=null, audioEl=null;
@@ -1040,7 +1206,7 @@ var FOTOS=[], stageModeT=null, fotoT=null, stageMode=null, catBig=false;
 function loadFotos(){fetch('fotolist',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){FOTOS=Array.isArray(j)?j:[];}).catch(function(){FOTOS=[];});}
 setInterval(function(){if(CFG.fotoShow)loadFotos();},15000);
 /* ---------- Milkdrop (Butterchurn) ---------- */
-var milkViz=null,milkRAF=null,milkPresetT=null,milkState=0,milkGain=null,milkBusNode=null;
+var milkViz=null,milkRAF=null,milkPresetT=null,milkState=0,milkGain=null,milkGains=null,milkBusNode=null;
 function milkLoadLibs(cb){
   if(milkState===2){cb();return;}
   if(milkState===1)return;
@@ -1062,10 +1228,13 @@ function milkBus(){
   if(!milkBusNode){
     milkBusNode=audioCtx.createGain();
     if(analyser)analyser.connect(milkBusNode);
-    var osc=audioCtx.createOscillator();osc.type='sawtooth';osc.frequency.value=72;
-    milkGain=audioCtx.createGain();milkGain.gain.value=0;
-    osc.connect(milkGain);milkGain.connect(milkBusNode);
-    osc.start();
+    // Zonder echte audio (YouTube/Spotify, beamer) voeden we Milkdrop met drie tonen
+    // waarvan het volume de gemeten bas/mid/hoog volgt; Milkdrop leest die als bass/mid/treb.
+    milkGains=[[58,'sine'],[900,'sawtooth'],[7000,'square']].map(function(o){
+      var osc=audioCtx.createOscillator();osc.type=o[1];osc.frequency.value=o[0];
+      var g=audioCtx.createGain();g.gain.value=0;osc.connect(g);g.connect(milkBusNode);osc.start();return g;
+    });
+    milkGain=milkGains[0];
   }
   return milkBusNode;
 }
@@ -1099,7 +1268,12 @@ function milkStart(){
       if(stageMode!=='milk')return;
       milkRAF=requestAnimationFrame(frame);
       var t=TRACKS[idx]||{};
-      if(milkGain)milkGain.gain.value=((t.type||'yt')==='mp3'&&!IS_DISPLAY)?0:Math.pow(catEnergy(performance.now()),1.3)*0.7;
+      if(milkGains){
+        var real=((t.type||'yt')==='mp3'&&!IS_DISPLAY), kick=BEAT.pulse*(0.4+0.6*BEAT.bass);
+        milkGains[0].gain.value=real?0:Math.min(1,0.25*BEAT.bass+0.75*kick)*0.9;
+        milkGains[1].gain.value=real?0:BEAT.mid*0.12;
+        milkGains[2].gain.value=real?0:BEAT.high*0.05;
+      }
       try{milkViz.render();}catch(e){}
     })();
     clearInterval(milkPresetT);
@@ -1143,7 +1317,10 @@ function loadVisualPlugins(){
 }
 var plugApi={
   analyser:function(){var t=TRACKS[idx]||{};return ((t.type||'yt')==='mp3'&&!IS_DISPLAY)?analyser:null;},
-  energy:function(){return catEnergy(performance.now());}
+  energy:function(){return catEnergy();},
+  // beat(): {bpm, phase 0..1 binnen de tel, count, pulse 1→0 vanaf de tel, bass, mid, high, e, live, conf}
+  beat:function(){return BEAT;},
+  onBeat:function(fn){onBeat(fn);}
 };
 function plugStart(n){
   var wrap=document.getElementById('plugwrap');
@@ -1380,10 +1557,10 @@ function importM3u(file){
   };
   rd.readAsText(file,'utf-8');
 }
-function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}}
+function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}if(hueBeatT){clearInterval(hueBeatT);hueBeatT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,audioServer:false,cfgTab:'algemeen'};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,beatOffsetMs:0,hueLatencyMs:120,audioServer:false,cfgTab:'algemeen'};
 var CFG={};
 // Instellingen staan in settings.json naast de exe (bron van waarheid); localStorage
 // is alleen nog een reservekopie. Eerste start met de nieuwe versie: de oude
@@ -1412,7 +1589,7 @@ var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
   'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc',
   'reqAuto','requests','fade','fadeSec','autohide','toasts','hueMode','hueTempo','hueBri','hueFlash',
-  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djFx','djIntonation','djEngine','mp3Norm','audioServer'];
+  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djFx','djIntonation','djEngine','mp3Norm','beatOffsetMs','audioServer'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
@@ -1620,6 +1797,9 @@ function bindCfgUI(){
   f('sNormAll').onclick=measureAllMp3;
   f('sAutoDJ').checked=CFG.autoDJ;
   f('sAutoDJ').onchange=function(){CFG.autoDJ=this.checked;saveCfg();toast(CFG.autoDJ?'Auto-DJ aan 🎧':'Auto-DJ uit');};
+  var offLbl=function(v){v=parseInt(v)||0;return (v>0?'+':'')+v+' ms'+(v>0?' (eerder)':v<0?' (later)':'');};
+  f('sBeatOff').value=CFG.beatOffsetMs||0;f('sBeatOffVal').textContent=offLbl(CFG.beatOffsetMs);
+  f('sBeatOff').oninput=function(){CFG.beatOffsetMs=parseInt(this.value);f('sBeatOffVal').textContent=offLbl(CFG.beatOffsetMs);saveCfg();};
   f('sAudioServer').checked=CFG.audioServer;
   f('sAudioServer').onchange=function(){CFG.audioServer=this.checked;saveCfg();setAudioProc(CFG.audioServer);toast(CFG.audioServer?'Systeem-audio aan 🔊 (via de app)':'Systeem-audio uit');};
   f('sDj').checked=CFG.dj;
@@ -1684,7 +1864,9 @@ function bindCfgUI(){
   f('sHueIp').onchange=function(){CFG.hueIp=this.value.trim();saveCfg();};
   f('sHueFind').onclick=hueFind;
   f('sHuePair').onclick=huePair;
-  f('sHueMode').onchange=function(){CFG.hueMode=this.value;saveCfg();};
+  f('sHueMode').onchange=function(){CFG.hueMode=this.value;saveCfg();hueStart();};
+  f('sHueLat').value=CFG.hueLatencyMs!=null?CFG.hueLatencyMs:120;f('sHueLatVal').textContent=(CFG.hueLatencyMs!=null?CFG.hueLatencyMs:120)+' ms';
+  f('sHueLat').oninput=function(){CFG.hueLatencyMs=parseInt(this.value);f('sHueLatVal').textContent=CFG.hueLatencyMs+' ms';saveCfg();};
   f('sHueTempo').onchange=function(){CFG.hueTempo=parseInt(this.value);saveCfg();hueStart();};
   f('sHueBri').oninput=function(){CFG.hueBri=parseInt(this.value);saveCfg();};
   f('sHueFlash').onchange=function(){CFG.hueFlash=this.checked;saveCfg();};
@@ -1741,9 +1923,9 @@ function runChecks(){
   var yt=TRACKS.filter(function(t){return (t.type||'yt')==='yt';}), noid=yt.filter(function(t){return !t.videoId;});
   add('Playlist','Nummers',TRACKS.length?'ok':'fail',TRACKS.length+' nummers ('+yt.length+' YouTube, '+TRACKS.filter(function(t){return t.type==='mp3';}).length+' mp3, '+TRACKS.filter(function(t){return t.type==='spotify';}).length+' Spotify)');
   if(yt.length)add('Playlist','YouTube-video\'s opgezocht',noid.length?'warn':'ok',noid.length?noid.length+' nog niet opgezocht (gele nummers)':'alles opgezocht',noid.length?{t:'Nu opzoeken',f:function(){prefetchAll();}}:null);
-  var mp3=TRACKS.filter(function(t){return t.type==='mp3';}), unm=mp3.filter(function(t){return !LOUD[t.src];});
-  if(mp3.length&&CFG.mp3Norm)add('Playlist','Volume mp3\'s gemeten',unm.length?'warn':'ok',unm.length?unm.length+' van '+mp3.length+' nog niet gemeten (gebeurt anders tijdens het afspelen)':'alle '+mp3.length+' gemeten',unm.length?{t:'Nu meten',f:function(){cfgShowTab('afspelen');measureAllMp3();}}:null);
-  if(CFG.audioServer){var live=(Date.now()-srvET)<2500;add('Beeld','Systeem-audio (meebewegen)',live?'ok':'warn',live?'geluid komt binnen':'geen geluid gemeten — speelt er muziek? Anders even een nummer starten en opnieuw controleren');}
+  var mp3=TRACKS.filter(function(t){return t.type==='mp3';}), unm=mp3.filter(function(t){return !anaOk(t.src);});
+  if(mp3.length)add('Playlist','Mp3\'s geanalyseerd (volume + beat)',unm.length?'warn':'ok',unm.length?unm.length+' van '+mp3.length+' nog niet geanalyseerd (gebeurt anders vlak voor het afspelen)':'alle '+mp3.length+' klaar',unm.length?{t:'Nu analyseren',f:function(){cfgShowTab('afspelen');measureAllMp3();}}:null);
+  if(CFG.audioServer){var live=(Date.now()-srvET)<2500;add('Beeld','Systeem-audio (meebewegen)',live?(AUD.bpm>0&&AUD.c>=0.12?'ok':'warn'):'warn',live?(AUD.bpm>0?'beat gevonden: '+AUD.bpm.toFixed(1)+' BPM (zekerheid '+Math.round(AUD.c*100)+'%)':'geluid komt binnen, nog geen duidelijke beat'):'geen geluid gemeten — speelt er muziek? Anders even een nummer starten en opnieuw controleren');}
   else add('Beeld','Systeem-audio (meebewegen)','off','uit: visuals volgen bij YouTube/Spotify een vast feestritme');
   var after=[];
   if(CFG.hueOn){
@@ -1907,8 +2089,8 @@ function playCurrent(){
     if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
     if(!IS_DISPLAY){
       applyMp3Gain(t.src,false);
-      if(CFG.mp3Norm&&!LOUD[t.src])measureLoudness(t.src).then(function(){if(TRACKS[idx]===t)applyMp3Gain(t.src,true);});
-    }
+      if(!anaOk(t.src))measureLoudness(t.src).then(function(){if(TRACKS[idx]===t)applyMp3Gain(t.src,true);});
+    } else if(!anaOk(t.src)){anaRefresh(t.src,0);}
     audioEl.src=encodeURI(t.src);
     audioEl.play().catch(function(){});
     return;
@@ -2243,18 +2425,16 @@ function syncClock(){
 }
 syncClock();setInterval(syncClock,300000);
 function serverNow(){return Date.now()+srvOffset;}
+// mp3 op de master: frequentiebanden doorsturen, zodat de beamer ook op de echte
+// bas/mid/hoog meebeweegt (de beat zelf haalt de beamer uit het eigen beat-raster).
 setInterval(function(){
-  if(IS_DISPLAY)return;
-  if(CFG.audioServer)return;
+  if(IS_DISPLAY||CFG.audioServer)return;
   var tN=TRACKS[idx]||{};
-  var arrN,sumN=0,eN;
-  if((tN.type||'yt')!=='mp3')return;
-  if(!analyser||!audioEl||audioEl.paused)return;
-  arrN=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(arrN);
-  for(var iN=1;iN<=10;iN++)sumN+=arrN[iN];eN=Math.min(1,(sumN/10)/255*1.5);
+  if((tN.type||'yt')!=='mp3'||!audioEl||audioEl.paused)return;
+  var r=function(x){return Math.round(x*100)/100;};
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'nrg',e:Math.round(eN*100)/100})}).catch(function(){});
-},110);
+    body:JSON.stringify({type:'aud',srv:false,e:r(BEAT.e),b:r(BEAT.bass),m:r(BEAT.mid),h:r(BEAT.high)})}).catch(function(){});
+},70);
 setInterval(function(){
   if(IS_DISPLAY)return;
   var t=TRACKS[idx];if(!t)return;
@@ -2760,7 +2940,7 @@ function djTijd(d){
     default:return 'vijf voor '+hr(h+1);
   }
 }
-function djLiveBpm(){try{return (energySource()!=='feestritme'&&bpmDisp)?Math.round(bpmDisp):0;}catch(e){return 0;}}
+function djLiveBpm(){return (BEAT.live&&BEAT.conf>=0.3)?Math.round(BEAT.bpm):0;}
 function djCtxFor(t,nx,prevT){
   var n=djTrackNames(t), nn=nx?djTrackNames(nx):{titel:''}, pn=prevT?djTrackNames(prevT):{titel:''};
   return {artiest:n.artiest,titel:n.titel,volgende:nn.titel,vorige:pn.titel,naam:t.reqBy||'',feest:(CFG.partyName||'').trim(),
@@ -2942,9 +3122,9 @@ function startBus(){
       if(m.type==='reqboard'){handleBoard(m.board);return;}
       if(m.type==='cmd'&&m.action==='confetti'){confettiBurst();return;}
       if(m.type==='downvote'){if(!IS_DISPLAY)registerDownvote(m.cid);return;}
-      if(m.type==='nrg'){
-        if(m.srv){srvE=m.e||0;srvET=Date.now();}
-        if(IS_DISPLAY){remoteE=m.e||0;remoteET=Date.now();}
+      if(m.type==='aud'){
+        if(m.srv){AUD={t:Date.now(),e:+m.e||0,b:+m.b||0,m:+m.m||0,h:+m.h||0,bpm:+m.bpm||0,c:+m.c||0,bt:+m.bt||0,bp:+m.bp||0,srv:true};srvET=Date.now();}
+        else if(IS_DISPLAY){AUDM={t:Date.now(),e:+m.e||0,b:+m.b||0,m:+m.m||0,h:+m.h||0};}
         return;
       }
       if(m.type==='gmsgshow'){

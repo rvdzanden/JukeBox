@@ -23,8 +23,9 @@ func SetAudioProc(on bool) {
 	}
 }
 
-// startLoopbackEnergy vangt het systeemgeluid ALLEEN op wanneer audioProcOn aanstaat.
-func startLoopbackEnergy(cb func(float64)) {
+// startLoopbackEnergy vangt het systeemgeluid ALLEEN op wanneer audioProcOn aanstaat
+// en voert het aan de beat-tracker. cb krijgt ~30x per seconde de toestand.
+func startLoopbackEnergy(cb func(BeatState)) {
 	go func() {
 		for {
 			if atomic.LoadInt32(&audioProcOn) == 1 {
@@ -37,7 +38,7 @@ func startLoopbackEnergy(cb func(float64)) {
 	}()
 }
 
-func loopbackOnce(cb func(float64)) {
+func loopbackOnce(cb func(BeatState)) {
 	ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED)
 	defer ole.CoUninitialize()
 
@@ -82,69 +83,70 @@ func loopbackOnce(cb func(float64)) {
 	defer ac.Stop()
 
 	block := int(wfx.NBlockAlign)
+	ch := int(wfx.NChannels)
 	isFloat := wfx.WBitsPerSample == 32
-	if block <= 0 {
+	if block <= 0 || ch <= 0 {
 		return
 	}
+	tr := NewBeatTracker(float64(wfx.NSamplesPerSec))
+	mono := make([]float32, 0, 4096)
 
-	env := 0.0
-	last := time.Now()
+	lastCb := time.Now()
 	fails := 0
 	for {
 		if atomic.LoadInt32(&audioProcOn) == 0 {
 			return
 		}
-		var data *byte
-		var frames, flags uint32
-		if acc.GetBuffer(&data, &frames, &flags, nil, nil) != nil {
+		if time.Since(lastCb) >= 33*time.Millisecond {
+			lastCb = time.Now()
+			cb(tr.State())
+		}
+		// Alle klaarstaande pakketjes leeghalen (WASAPI levert er ~1 per 10 ms);
+		// vroeger sliep de lus na elk pakketje en liep hij achter.
+		var packet uint32
+		if acc.GetNextPacketSize(&packet) != nil {
 			fails++
 			if fails > 200 {
 				return // device weg -> herstart via buitenlus
 			}
-			time.Sleep(15 * time.Millisecond)
+			time.Sleep(10 * time.Millisecond)
 			continue
 		}
 		fails = 0
-		var rms float64
+		if packet == 0 {
+			time.Sleep(4 * time.Millisecond)
+			continue
+		}
+		var data *byte
+		var frames, flags uint32
+		if acc.GetBuffer(&data, &frames, &flags, nil, nil) != nil {
+			time.Sleep(4 * time.Millisecond)
+			continue
+		}
+		mono = mono[:0]
 		if frames > 0 && data != nil && flags&wca.AUDCLNT_BUFFERFLAGS_SILENT == 0 {
-			n := int(frames) * block
-			buf := unsafe.Slice(data, n)
-			var sum float64
-			var cnt int
-			if isFloat {
-				for i := 0; i+4 <= n; i += 4 {
-					v := math.Float32frombits(uint32(buf[i]) | uint32(buf[i+1])<<8 | uint32(buf[i+2])<<16 | uint32(buf[i+3])<<24)
-					fv := float64(v)
-					sum += fv * fv
-					cnt++
+			buf := unsafe.Slice(data, int(frames)*block)
+			bps := block / ch
+			for f := 0; f < int(frames); f++ {
+				var sum float32
+				for c := 0; c < ch; c++ {
+					i := f*block + c*bps
+					if isFloat {
+						sum += math.Float32frombits(uint32(buf[i]) | uint32(buf[i+1])<<8 | uint32(buf[i+2])<<16 | uint32(buf[i+3])<<24)
+					} else {
+						sum += float32(int16(uint16(buf[i])|uint16(buf[i+1])<<8)) / 32768
+					}
 				}
-			} else {
-				for i := 0; i+2 <= n; i += 2 {
-					s := int16(uint16(buf[i]) | uint16(buf[i+1])<<8)
-					fv := float64(s) / 32768.0
-					sum += fv * fv
-					cnt++
-				}
+				mono = append(mono, sum/float32(ch))
 			}
-			if cnt > 0 {
-				rms = math.Sqrt(sum / float64(cnt))
+		} else {
+			for f := 0; f < int(frames); f++ {
+				mono = append(mono, 0)
 			}
 		}
 		acc.ReleaseBuffer(frames)
-
-		e := rms * 4.0
-		if e > 1 {
-			e = 1
+		if len(mono) > 0 {
+			tr.Process(mono, time.Now())
 		}
-		if e > env { // snelle aanslag, trage afname
-			env = env*0.4 + e*0.6
-		} else {
-			env = env*0.85 + e*0.15
-		}
-		if time.Since(last) >= 80*time.Millisecond {
-			last = time.Now()
-			cb(env)
-		}
-		time.Sleep(16 * time.Millisecond)
 	}
 }

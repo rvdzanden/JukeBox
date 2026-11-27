@@ -151,7 +151,7 @@ func bootstrap() {
 	ensureDir("fotos", "Leg hier grappige foto's (jpg/png/webp). Zet 'Fotoshow' aan in de instellingen van de speler.")
 	ensureDir("selfies", "Hier worden de selfies opgeslagen die gasten via de verzoekpagina insturen. Ze verschijnen automatisch in de fotoshow.")
 	ensureDir("piper", "Zet hier Piper neer voor een natuurlijke, offline DJ-stem (gratis).\n\n1) Download piper voor Windows: https://github.com/rhasspy/piper/releases\n   (piper_windows_amd64.zip) en pak de inhoud UIT in deze map (piper.exe hier).\n2) Download een Nederlandse stem (.onnx en .onnx.json) van\n   https://huggingface.co/rhasspy/piper-voices/tree/main/nl en zet ze OOK hier.\n\nHerstart daarna de Jukebox. Zonder Piper blijft de DJ stil.\n\nTip: de Belgische stemmen nl_BE-nathalie-medium en nl_BE-rdh-medium klinken het best.\nMeerdere stemmen? Zet ze er allemaal in en vergelijk ze via Instellingen > DJ.")
-	ensureDir("visuals", "Visual-plugins (zoals Winamp!): elk .js-bestand hier wordt geladen en doet mee in de visual-rotatie bij mp3/Spotify.\r\n\r\nEen plugin registreert zich zo:\r\n\r\nregisterVisual({\r\n  name: 'Mijn visual',\r\n  start: function(el, api){ /* teken in element el */ },\r\n  stop: function(){ /* opruimen */ }\r\n});\r\n\r\napi.analyser() geeft een Web Audio AnalyserNode (echte audio bij mp3, anders null).\r\napi.energy() geeft 0..1 beat-energie (werkt altijd).\r\nZie voorbeeld-spectrum.js voor een compleet voorbeeld.")
+	ensureDir("visuals", "Visual-plugins (zoals Winamp!): elk .js-bestand hier wordt geladen en doet mee in de visual-rotatie bij mp3/Spotify.\r\n\r\nEen plugin registreert zich zo:\r\n\r\nregisterVisual({\r\n  name: 'Mijn visual',\r\n  start: function(el, api){ /* teken in element el */ },\r\n  stop: function(){ /* opruimen */ }\r\n});\r\n\r\napi.analyser() geeft een Web Audio AnalyserNode (echte audio bij mp3, anders null).\r\napi.energy() geeft 0..1 beat-energie (werkt altijd).\r\napi.beat() geeft {bpm, phase (0..1 binnen de tel), count, pulse (1 op de tel), bass, mid, high, live, conf}.\r\napi.onBeat(function(b){...}) wordt op elke tel aangeroepen.\r\nZie voorbeeld-spectrum.js voor een compleet voorbeeld.")
 	ensureFile("visuals/voorbeeld-spectrum.js", []byte(`registerVisual({
   name: 'Spectrum bars',
   start: function(el, api){
@@ -362,14 +362,11 @@ func main() {
 		muClients.Unlock()
 	}
 	// Native audio-processor: vang systeemgeluid op (Windows loopback) en zend energie.
-	var lastAudioBc time.Time
-	startLoopbackEnergy(func(e float64) {
-		now := time.Now()
-		if now.Sub(lastAudioBc) < 75*time.Millisecond {
-			return
-		}
-		lastAudioBc = now
-		broadcast(fmt.Sprintf(`{"type":"nrg","e":%.2f,"srv":true}`, e))
+	// ~30x per seconde: banden + BPM + tijdstip van de laatste beat (servertijd), zodat
+	// alle schermen zelf vloeiend de beat-fase kunnen uitrekenen.
+	startLoopbackEnergy(func(st BeatState) {
+		broadcast(fmt.Sprintf(`{"type":"aud","srv":true,"e":%.3f,"b":%.3f,"m":%.3f,"h":%.3f,"bpm":%.2f,"c":%.2f,"bt":%.1f,"bp":%.2f}`,
+			st.E, st.Bass, st.Mid, st.High, st.BPM, st.Conf, st.Last, st.Period))
 	})
 	mux.HandleFunc("/events", func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
@@ -711,6 +708,37 @@ func main() {
 			return
 		}
 		w.Write([]byte("{}"))
+	})
+	// Analyse per mp3 (luidheid + beat-raster) in analyse.json naast de exe.
+	var anaMu sync.Mutex
+	mux.HandleFunc("/analysis", func(w http.ResponseWriter, r *http.Request) {
+		p := filepath.Join(root, "analyse.json")
+		anaMu.Lock()
+		defer anaMu.Unlock()
+		all := map[string]json.RawMessage{}
+		if b, err := os.ReadFile(p); err == nil {
+			json.Unmarshal(b, &all)
+		}
+		if r.Method == http.MethodPost {
+			var req struct {
+				Src  string          `json:"src"`
+				Data json.RawMessage `json:"data"`
+			}
+			b, _ := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+			if json.Unmarshal(b, &req) != nil || req.Src == "" || len(req.Data) == 0 {
+				http.Error(w, "bad", 400)
+				return
+			}
+			all[req.Src] = req.Data
+			out, _ := json.Marshal(all)
+			if os.WriteFile(p+".tmp", out, 0644) == nil {
+				os.Rename(p+".tmp", p)
+			}
+			jsonOut(w, map[string]interface{}{"ok": true})
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		jsonOut(w, all)
 	})
 	// Systeem-audio-processor aan/uit (opt-in vanuit de client). Standaard uit.
 	mux.HandleFunc("/audioproc", func(w http.ResponseWriter, r *http.Request) {

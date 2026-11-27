@@ -40,6 +40,7 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🗣️ Natuurlijke stem | Instelbare intonatie, pauzes en tempo, radio-klank en galm; Engelse titels in een Engelse stem; YouTube-titels worden opgeschoond (geen “Official Video”/“VEVO”) |
 | 🔉 Slim dempen | De muziek dempt of vloeit onder de stem tijdens aankondigingen (instelbaar: volledig / radiostijl / zacht) |
 | 🔊 Systeem-audio (app) | De .exe luistert zélf naar het Windows-systeemgeluid (WASAPI-loopback) en laat álle visuals op de échte muziek meelopen — ook YouTube en Spotify — **zonder** tab/scherm te delen en zonder toestemmingsvenster |
+| 🥁 Beat-synchronisatie | Echte beat-tracker in de app (kick/snare-detectie, tempo + fase, voorspelt de volgende tel) voor YouTube/Spotify via systeem-audio; mp3's krijgen vooraf een exact beat-raster. Kat, scrolltekst, Milkdrop, plugins en Hue bewegen op dezelfde tel, ook op de beamer; instelbare correctie voor beamer- en lampvertraging |
 | 🎛️ BPM-meter | Op het admin-dashboard: live niveaubalk, beat-flits, gedetecteerde BPM én de actieve audio-bron — zo zie je meteen of het geluid echt binnenkomt |
 | ⏱️ Voortgang | Voortgangsbalk met verstreken/resterende tijd en totale duur op het dashboard |
 | 🎚️ Volume gelijktrekken | Eigen mp3's worden gemeten (LUFS, omroepnorm) en even hard gezet als YouTube |

@@ -11,7 +11,9 @@ registerVisual({
       requestAnimationFrame(loop);
       if(c.width!==el.clientWidth||c.height!==el.clientHeight){c.width=el.clientWidth;c.height=el.clientHeight;}
       var w=c.width,h=c.height,e=api.energy();
-      var dt=Math.min(0.05,(ts-last)/1000)||0.016; last=ts; ph+=dt*(2.5+e*7);
+      var dt=Math.min(0.05,(ts-last)/1000)||0.016; last=ts;
+      // op de tel: één beweging per tel (links/rechts om en om); oudere jukebox: vrij tempo
+      var B=api.beat&&api.beat(); if(B){ph=(B.count+B.phase)*Math.PI;} else ph+=dt*(2.5+e*7);
       x.fillStyle='#05060c'; x.fillRect(0,0,w,h);
       // discovloer
       var tiles=10, tw=w/tiles, floorY=h*0.82;

@@ -52,8 +52,10 @@ registerVisual({
         x.fillStyle=g; x.fillRect(0,0,w,h);
       }
       var s=Math.min(w,h)/520;
-      figs.forEach(function(f){
-        f.ph+=dt*(3+e*8);
+      var B=api.beat&&api.beat();
+      figs.forEach(function(f,k){
+        if(B){f.ph=(B.count+B.phase)*Math.PI+(f.off||(f.off=k*0.6));}   // iedereen op de tel, licht verschoven
+        else f.ph+=dt*(3+e*8);
         fig(f,e,f.fx*w,h*0.9,s*1.6);
       });
     }
