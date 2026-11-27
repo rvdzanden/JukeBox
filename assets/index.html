@@ -1169,8 +1169,6 @@ function catLoop(ts){
   requestAnimationFrame(catLoop);
   try{beatUpdate(ts);}catch(e){}
   try{bpmMeter();}catch(e){}
-  var mw=document.getElementById('marqwave');
-  if(mw){var em=catEnergy();mw.style.transform='translateY('+(-em*9)+'px) scale('+(1+em*0.10)+')';}
   var el=document.getElementById('cat');
   var visible=CFG.cat||catBig;
   if(!visible){el.classList.remove('on');el.classList.remove('big');return;}
@@ -1674,8 +1672,7 @@ function funStart(){
   funStop();
   if(adminOn()||!CFG.fun)return;
   funLoadGifs();
-  updateMarquee();
-  funTxtT=setInterval(updateMarquee,25000);
+  updateMarquee(true);
   funFigT=setInterval(function(){if(Math.random()<0.75)funSpawnFig();},7000);
   funSpawnFig();
 }
@@ -1683,11 +1680,29 @@ function funStop(){
   clearInterval(funTxtT);clearInterval(funFigT);funTxtT=funFigT=null;
   document.querySelectorAll('.fig').forEach(function(e){e.remove();});
 }
-function updateMarquee(){
-  if(adminOn()){var mqx=document.getElementById('marquee');if(mqx)mqx.style.display='none';return;}
+// Scrolltekst: loopt in een constant, rustig tempo door (los van de beat). Een nieuwe
+// funny-tekst komt pas als de vorige helemaal uit beeld is, en zolang er niets
+// verandert wordt de tekst niet opnieuw opgebouwd (dus geen sprong of herstart).
+var marqKey='', MARQ_PXS={30:90,18:150,10:270};
+function marqFit(){
+  var mt=document.getElementById('marqtxt'); if(!mt)return;
+  var pxs=MARQ_PXS[CFG.marqSpd]||150;
+  mt.style.animationDuration=((window.innerWidth+mt.scrollWidth)/pxs).toFixed(2)+'s';
+}
+window.addEventListener('resize',function(){try{marqFit();}catch(e){}});
+(function(){
+  var mt=document.getElementById('marqtxt');
+  // alleen de scroll-animatie zelf (de golvende letters sturen ook 'iteration'-events omhoog)
+  if(mt)mt.addEventListener('animationiteration',function(e){if(e.target===mt&&e.animationName==='scrolltxt'&&CFG.fun)updateMarquee(true,true);});
+})();
+function updateMarquee(force,fromLoop){
+  if(adminOn()){var mqx=document.getElementById('marquee');if(mqx)mqx.style.display='none';marqKey='';return;}
   var mq=document.getElementById('marquee'), mt=document.getElementById('marqtxt');
-  var txt=fillName(CFG.fun?funText():CFG.marqTxt);
   var show=CFG.fun||(CFG.marq&&CFG.marqTxt.trim());
+  var key=[!!CFG.fun,!!CFG.marq,CFG.marqTxt,CFG.marqSpd,CFG.partyName].join('|');
+  if(!force&&show&&key===marqKey&&mq.style.display==='block')return;   // niets veranderd: gewoon door laten lopen
+  marqKey=key;
+  var txt=fillName(CFG.fun?funText():CFG.marqTxt);
   if(show&&txt.trim()){
     var full=txt+'   •   '+txt+'   •   ';
     mt.innerHTML='';
@@ -1709,8 +1724,10 @@ function updateMarquee(){
       wave.appendChild(chs);
     }
     mt.appendChild(wave);
-    mt.style.animationDuration=CFG.marqSpd+'s';
     mq.style.display='block';
+    marqFit();
+    // echte wijziging (niet het einde van een doorloop): netjes opnieuw vanaf rechts beginnen
+    if(!fromLoop){mt.style.animationName='none';void mt.offsetWidth;mt.style.animationName='';}
   } else mq.style.display='none';
 }
 function applyCfg(){
