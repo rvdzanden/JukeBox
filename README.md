@@ -34,16 +34,15 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 📣 Naam-shoutout | "Speciaal verzoek van …" groot in beeld bij een goedgekeurd verzoek |
 | 🤳 Selfie-inzendingen | Gasten sturen een selfie (opgeslagen in selfies/), verschijnt als pop-up en in de fotoshow |
 | 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
-| 🎙️ Virtuele DJ | Spraak-DJ die nummers aankondigt, afkondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
-| 🗣️ Natuurlijke stem (Piper) | Optionele lokale, gratis, offline neurale stem; Engelse titels worden automatisch met een Engelse stem uitgesproken |
+| 🎙️ Virtuele DJ | Spraak-DJ (Piper, offline) die nummers aankondigt, afkondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
+| 🗣️ Natuurlijke stem | Instelbare intonatie, pauzes en tempo, radio-klank en galm; Engelse titels in een Engelse stem; YouTube-titels worden opgeschoond (geen “Official Video”/“VEVO”) |
 | 🔉 Slim dempen | De muziek dempt of vloeit onder de stem tijdens aankondigingen (instelbaar: volledig / radiostijl / zacht) |
 | 🔊 Systeem-audio (app) | De .exe luistert zélf naar het Windows-systeemgeluid (WASAPI-loopback) en laat álle visuals op de échte muziek meelopen — ook YouTube en Spotify — **zonder** tab/scherm te delen en zonder toestemmingsvenster |
-| 🎚️ Audio-reactief (browser) | Alternatief zonder de native processor: vangt de uitgaande audio op via tab-/schermdeling of mic |
 | 🎛️ BPM-meter | Op het admin-dashboard: live niveaubalk, beat-flits, gedetecteerde BPM én de actieve audio-bron — zo zie je meteen of het geluid echt binnenkomt |
 | ⏱️ Voortgang | Voortgangsbalk met verstreken/resterende tijd en totale duur op het dashboard |
 | 🔒 Beheer-wachtwoord | Telefoonbediening met wachtwoord (admin.txt); pc = altijd toegang |
 | 🚫 Gasten blokkeren | Lastposten blokkeren op gast-ID/IP (blocklist.txt) |
-| ⚙️ Alles instelbaar | Titel-banner, scrolltekst, feestnaam, formaten, ondertiteling en meer |
+| ⚙️ Alles instelbaar | Volledig-scherm instellingen met tabbladen (Algemeen, In beeld, Visuals, Afspelen, DJ, Gasten, Licht) en een zoekveld |
 
 ## 🚀 Snel starten
 
@@ -146,15 +145,23 @@ Deze gedempte weergave volgt de pc live: zelfde nummer, zelfde visuals, gastberi
 | Alle video's vooraf opzoeken | Zoekt alle ontbrekende video-ID's in één keer op |
 | Reset afgespeeld | Wist de doorgestreepte markeringen |
 
-### Natuurlijke DJ-stem (Piper) — optioneel
+### DJ-stem (Piper)
 
-Standaard gebruikt de DJ de (gratis) stem van de browser. Wil je een veel natuurlijkere, **offline** stem, installeer dan Piper (eenmalig):
+De virtuele DJ praat met Piper: een lokale, gratis, **offline** neurale stem. Eenmalig installeren:
 
 1. Download `piper_windows_amd64.zip` van [github.com/rhasspy/piper/releases](https://github.com/rhasspy/piper/releases) en pak de inhoud uit in de map `piper` (naast de exe), zodat er `piper.exe` staat.
-2. Download één of meer stemmen (`.onnx` + `.onnx.json`) van [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/nl) en zet ze óók in de map `piper`.
-3. Herstart de Jukebox. In ⚙ → Virtuele DJ kies je de DJ-stem, een aparte Engelse stem voor titels, en of titels automatisch in de juiste taal klinken.
+2. Download één of meer stemmen (`.onnx` + `.onnx.json`) van [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/nl) en zet ze óók in de map `piper`. Neem ook een Engelse stem (bijv. `en_US-lessac-medium`) voor Engelse titels.
+3. Herstart de Jukebox en kies in ⚙ → **Virtuele DJ** je stemmen. Met **🔁 Vergelijk alle stemmen** hoor je ze na elkaar.
 
-Zie ook `piper/LEES MIJ.txt`. Zonder Piper blijft de browserstem gewoon werken.
+Tips voor een natuurlijk geluid:
+
+- **Stem**: de Belgische `nl_BE-nathalie-medium` en `nl_BE-rdh-medium` klinken het best. `nl_NL-mls` is getraind op audioboeken en doet het slecht bij korte zinnen; `low`/`x_low` klinken robotachtig.
+- **Intonatie** op *Levendig* en **Stemklank** op *Radio-DJ + lichte galm* maken het grootste verschil.
+- **DJ-teksten**: korte zinnen met komma's en een uitroepteken klinken beter dan lange zinnen.
+- Nieuwere stembestanden van HuggingFace bevatten fonemen waar de klassieke `piper.exe` op crasht; de jukebox repareert dat automatisch (opgeschoonde kopie in `piper/cache`).
+- Opnames worden gecachet in `piper/cache`; **🧹 Cache legen** ruimt ze op.
+
+Zonder Piper blijft de DJ stil (er is geen browserstem meer).
 
 ### De mappen
 

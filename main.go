@@ -147,7 +147,7 @@ func bootstrap() {
 	ensureDir("videos", "Leg hier korte feest-filmpjes (mp4/webm). Tijdens mp3- en Spotify-nummers speelt er willekeurig eentje (zonder geluid) als achtergrond.")
 	ensureDir("fotos", "Leg hier grappige foto's (jpg/png/webp). Zet 'Fotoshow' aan in de instellingen van de speler.")
 	ensureDir("selfies", "Hier worden de selfies opgeslagen die gasten via de verzoekpagina insturen. Ze verschijnen automatisch in de fotoshow.")
-	ensureDir("piper", "Zet hier Piper neer voor een natuurlijke, offline DJ-stem (gratis).\n\n1) Download piper voor Windows: https://github.com/rhasspy/piper/releases\n   (piper_windows_amd64.zip) en pak de inhoud UIT in deze map (piper.exe hier).\n2) Download een Nederlandse stem (.onnx en .onnx.json) van\n   https://huggingface.co/rhasspy/piper-voices/tree/main/nl en zet ze OOK hier.\n\nHerstart daarna de Jukebox. Zonder Piper gebruikt de DJ de browserstem.")
+	ensureDir("piper", "Zet hier Piper neer voor een natuurlijke, offline DJ-stem (gratis).\n\n1) Download piper voor Windows: https://github.com/rhasspy/piper/releases\n   (piper_windows_amd64.zip) en pak de inhoud UIT in deze map (piper.exe hier).\n2) Download een Nederlandse stem (.onnx en .onnx.json) van\n   https://huggingface.co/rhasspy/piper-voices/tree/main/nl en zet ze OOK hier.\n\nHerstart daarna de Jukebox. Zonder Piper blijft de DJ stil.\n\nTip: de Belgische stemmen nl_BE-nathalie-medium en nl_BE-rdh-medium klinken het best.\nMeerdere stemmen? Zet ze er allemaal in en vergelijk ze via Instellingen > DJ.")
 	ensureDir("visuals", "Visual-plugins (zoals Winamp!): elk .js-bestand hier wordt geladen en doet mee in de visual-rotatie bij mp3/Spotify.\r\n\r\nEen plugin registreert zich zo:\r\n\r\nregisterVisual({\r\n  name: 'Mijn visual',\r\n  start: function(el, api){ /* teken in element el */ },\r\n  stop: function(){ /* opruimen */ }\r\n});\r\n\r\napi.analyser() geeft een Web Audio AnalyserNode (echte audio bij mp3, anders null).\r\napi.energy() geeft 0..1 beat-energie (werkt altijd).\r\nZie voorbeeld-spectrum.js voor een compleet voorbeeld.")
 	ensureFile("visuals/voorbeeld-spectrum.js", []byte(`registerVisual({
   name: 'Spectrum bars',
@@ -672,6 +672,7 @@ func main() {
 	mux.HandleFunc("/dj-voice-status", handleVoiceStatus)
 	mux.HandleFunc("/say", handleSay)
 	mux.HandleFunc("/say2", handleSay2)
+	mux.HandleFunc("/dj-cache-clear", handleVoiceCacheClear)
 	mux.HandleFunc("/funnylist", func(w http.ResponseWriter, r *http.Request) {
 		out := []string{}
 		if b, err := os.ReadFile(filepath.Join(root, "teksten.txt")); err == nil {

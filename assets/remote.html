@@ -152,8 +152,8 @@ function setCfg(k,v){
 }
 var CFGSPEC=[
  {h:'Algemeen'},
+ {k:'partyName',t:'Feestnaam',d:'Werkt door in de titel, teksten en de DJ. Leeg = "Party JukeBox!".',type:'text',ph:'bijv. Lola'},
  {k:'adminMode',t:'🎛️ Admin-dashboard op de pc',d:'Aan = de pc toont een overzicht i.p.v. de volle visuals; de show draait op /display (beamer).',type:'bool'},
- {k:'partyName',t:'Feestnaam',d:'Werkt door in de titel en teksten. Leeg = "Party JukeBox!". Gebruik {naam} in je scrolltekst.',type:'text',ph:'bijv. Lola'},
  {k:'pubUrl',t:'🌍 Openbare URL (extern)',d:'Publiek adres voor de QR-code als gasten van buiten je wifi verbinden. Leeg = lokaal adres.',type:'text',ph:'https://mijnfeest.example.com'},
  {h:'In beeld'},
  {k:'banner',t:'Titel groot in beeld',d:'Toont artiest + titel bij elk nieuw nummer.',type:'bool',
@@ -164,16 +164,9 @@ var CFGSPEC=[
  {k:'fun',t:'😜 Funny mode',d:'Wisselende feestteksten + zwevende emoji\'s en GIF\'s.',type:'bool',
    extra:[{k:'funSize',t:'Formaat',type:'rng',min:50,max:250,step:10,unit:'%'},
           {k:'funGifPct',t:"Aandeel GIF's",type:'rng',min:0,max:100,step:5,unit:'%'}]},
- {k:'qrShow',t:'🔳 QR-code in beeld',d:'Scanbare link naar de gastenpagina (rechtsonder).',type:'bool'},
- {h:'Audio-reactief'},
- {k:'audioServer',t:'🔊 Systeem-audio via de app',d:'De pc-app luistert zelf naar het systeemgeluid; geen delen nodig. Windows-only, experimenteel.',type:'bool'},
- {k:'audioReact',t:'🎚️ Audio-reactief (browser)',d:'Alternatief: laat visuals meelopen via tab-/scherm delen. Op de pc eenmalig op "Koppelen" klikken.',type:'bool'},
- {h:'Virtuele DJ'},
- {k:'dj',t:'🎙️ Virtuele DJ (spraak)',d:'Kondigt nummers aan en roept leuke dingen. Klinkt op de pc. Stem en teksten stel je op de pc in.',type:'bool'},
- {k:'djChat',t:'Praatgraag',type:'rng',min:0,max:100,step:5,unit:'%'},
- {h:'Auto-DJ'},
- {k:'autoDJ',t:'🎧 Auto-DJ',d:'Loopt de lijst leeg, dan zoekt de jukebox zelf verwante nummers bij.',type:'bool'},
- {h:'Visuals bij mp3 en Spotify'},
+ {k:'cc',t:'Ondertiteling (CC)',d:'Uit = ondertiteling onderdrukken.',type:'bool'},
+ {h:'Visuals'},
+ {k:'audioServer',t:'🔊 Meebewegen op de echte muziek',d:'De pc-app luistert zelf naar het systeemgeluid, zodat alle visuals op elke bron meelopen.',type:'bool'},
  {k:'cat',t:'🐱 Dansende kat',d:'Danst op de beat.',type:'bool',
    extra:[{k:'catSize',t:'Formaat',type:'rng',min:60,max:220,step:10,unit:'%'}]},
  {k:'catStage',t:'Kat volledig scherm',d:'Kat groot in beeld tijdens audio-nummers.',type:'bool'},
@@ -181,20 +174,26 @@ var CFGSPEC=[
  {k:'milk',t:'🌈 Milkdrop (Winamp)',d:'Klassieke Winamp-visualizer, wisselt elke 30 s van preset.',type:'bool'},
  {k:'plugVis',t:'🧩 Visual-plugins',d:'Eigen visuals uit de map "visuals".',type:'bool',plugins:true},
  {k:'stageGifSize',t:'Formaat gif-visual',type:'rng',min:30,max:92,step:2,unit:'%'},
- {h:'Geluid en video'},
+ {h:'Afspelen'},
  {k:'fade',t:'🔊 Fade in/uit',d:'Zachte overgang tussen nummers (niet bij Spotify).',type:'bool',
    extra:[{k:'fadeSec',t:'Duur (sec)',type:'num',min:1,max:10}]},
- {k:'cc',t:'Ondertiteling (CC)',d:'Uit = ondertiteling onderdrukken.',type:'bool'},
+ {k:'autoDJ',t:'🎧 Auto-DJ',d:'Loopt de lijst leeg, dan zoekt de jukebox zelf verwante nummers bij.',type:'bool'},
+ {h:'Virtuele DJ'},
+ {k:'dj',t:'🎙️ Virtuele DJ (Piper)',d:'Kondigt nummers aan en roept leuke dingen. Klinkt op de pc. Stemkeuze en teksten stel je op de pc in.',type:'bool',
+   extra:[{k:'djChat',t:'Praatgraag',type:'rng',min:0,max:100,step:5,unit:'%'},
+          {k:'djIntonation',t:'Intonatie',type:'sel',opts:[['calm','Rustig'],['voice','Zoals de stem'],['lively','Levendig'],['xlively','Extra levendig']]},
+          {k:'djFx',t:'Stemklank',type:'sel',opts:[['','Puur'],['radio','Radio-DJ'],['galm','Radio + galm'],['arena','Arena']]}]},
  {h:'Gasten'},
  {k:'requests',t:'🎤 Verzoeknummers',d:'Gasten kunnen nummers insturen via de verzoekpagina.',type:'bool'},
  {k:'reqAuto',t:'⚡ Automatisch toevoegen',d:'Uit = jij keurt elk verzoek hierboven goed. Aan = verzoeken gaan direct de lijst in.',type:'bool'},
- {k:'noRepeat',t:'🚫 Geen herhaling',d:'Waarschuwt/weert nummers die al gedraaid zijn of al in de lijst staan.',type:'bool'},
+ {k:'noRepeat',t:'🚫 Geen herhaling',d:'Weert nummers die al gedraaid zijn of al in de lijst staan.',type:'bool'},
+ {k:'qrShow',t:'🔳 QR-code in beeld',d:'Scanbare link naar de gastenpagina (rechtsonder).',type:'bool'},
+ {k:'guestMsg',t:'💬 Berichtjes',d:'Gastberichten verschijnen onderin het scherm.',type:'bool'},
  {k:'reactions',t:'❤️ Live reacties',d:'Gasten kunnen emoji naar het scherm sturen.',type:'bool'},
  {k:'skipVote',t:'👎 Skip-stemming',d:'Genoeg tegenstemmen van gasten schakelt door.',type:'bool',
    extra:[{k:'skipVoteNum',t:'Stemmen nodig',type:'num',min:2,max:20}]},
  {k:'guestPhoto',t:'🤳 Foto-inzendingen',d:'Gasten sturen een selfie in voor de fotoshow.',type:'bool'},
- {k:'guestMsg',t:'💬 Berichtjes',d:'Gastberichten verschijnen onderin het scherm.',type:'bool'},
- {h:'Verlichting'},
+ {h:'Licht'},
  {k:'hueOn',t:'💡 Philips Hue lichtshow',d:'Koppelen doe je eenmalig op de pc.',type:'bool',hue:true,
    extra:[{k:'hueMode',t:'Effect',type:'sel',opts:[['cycle','Kleurencyclus'],['pulse','Pulserend'],['song','Rustig per nummer']]},
           {k:'hueTempo',t:'Tempo',type:'sel',opts:[[2000,'Langzaam'],[1000,'Normaal'],[500,'Snel']]},
@@ -230,7 +229,7 @@ function ctlFor(sp){
     var se=document.createElement('select');
     sp.opts.forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];se.appendChild(op);});
     se.value=String(CFG[sp.k]);
-    se.onchange=function(){var v=se.value;setCfg(sp.k,isNaN(v)?v:parseInt(v));};
+    se.onchange=function(){var v=se.value;setCfg(sp.k,(v===''||isNaN(v))?v:parseInt(v));};
     return se;
   }
   if(sp.type==='rng'){
