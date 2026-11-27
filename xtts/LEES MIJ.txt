@@ -1,0 +1,23 @@
+XTTS-v2: een veel natuurlijkere DJ-stem (draait op je NVIDIA-videokaart)
+=========================================================================
+
+Installeren (eenmalig)
+  1. Dubbelklik op installeer-xtts.bat en volg de stappen (ca. 6 GB, 10-30 min).
+     Alles komt in deze map terecht; je kunt hem later gewoon weggooien.
+  2. Start de jukebox en kies: Instellingen > Virtuele DJ > Stem-engine: XTTS-v2.
+     De jukebox start de XTTS-server dan zelf op de achtergrond (log: xtts.log).
+
+Stemmen
+  - XTTS heeft tientallen ingebouwde stemmen; kies er een in de jukebox.
+    Eén stem spreekt zowel Nederlands als Engels, dus geen stemwissel meer bij
+    Engelse titels.
+  - Eigen stem klonen: zet een schone opname van 6 tot 30 seconden (alleen
+    spraak, geen muziek of galm) als .wav in de map "stemmen". Die verschijnt
+    in de jukebox als "Eigen: <naam>". Neem een opname in DJ-toon op, dan gaat
+    de DJ ook zo klinken. Kloon alleen een stem met toestemming van die persoon.
+
+Valt XTTS uit of is hij nog aan het opstarten, dan praat de DJ automatisch met
+Piper verder.
+
+Licentie: het XTTS-v2-model valt onder de Coqui Public Model License,
+alleen voor niet-commercieel gebruik. Zie https://coqui.ai/cpml.txt

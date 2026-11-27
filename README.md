@@ -35,11 +35,16 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🤳 Selfie-inzendingen | Gasten sturen een selfie (opgeslagen in selfies/), verschijnt als pop-up en in de fotoshow |
 | 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
 | 🎙️ Virtuele DJ | Spraak-DJ (Piper, offline) die nummers aankondigt, afkondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
+| 🧠 XTTS-v2 (GPU) | Optionele, veel natuurlijkere DJ-stem op je NVIDIA-videokaart; één stem voor Nederlands én Engels, eigen stem klonen kan; valt automatisch terug op Piper |
+| 🗓️ Slimme DJ-teksten | Geen herhaling, en regels voor laat op de avond, middernacht, tempo (BPM), mijlpalen en de feestnaam, met velden {tijd} {bpm} {aantal} |
 | 🗣️ Natuurlijke stem | Instelbare intonatie, pauzes en tempo, radio-klank en galm; Engelse titels in een Engelse stem; YouTube-titels worden opgeschoond (geen “Official Video”/“VEVO”) |
 | 🔉 Slim dempen | De muziek dempt of vloeit onder de stem tijdens aankondigingen (instelbaar: volledig / radiostijl / zacht) |
 | 🔊 Systeem-audio (app) | De .exe luistert zélf naar het Windows-systeemgeluid (WASAPI-loopback) en laat álle visuals op de échte muziek meelopen — ook YouTube en Spotify — **zonder** tab/scherm te delen en zonder toestemmingsvenster |
 | 🎛️ BPM-meter | Op het admin-dashboard: live niveaubalk, beat-flits, gedetecteerde BPM én de actieve audio-bron — zo zie je meteen of het geluid echt binnenkomt |
 | ⏱️ Voortgang | Voortgangsbalk met verstreken/resterende tijd en totale duur op het dashboard |
+| 🎚️ Volume gelijktrekken | Eigen mp3's worden gemeten (LUFS, omroepnorm) en even hard gezet als YouTube |
+| ✅ Feestcheck | Eén knop die internet, stemmen, bestanden, Hue, netwerk en de playlist controleert |
+| 💾 settings.json | Alle instellingen staan in settings.json naast de exe (overleeft een browser-reset, mee op USB) |
 | 🔒 Beheer-wachtwoord | Telefoonbediening met wachtwoord (admin.txt); pc = altijd toegang |
 | 🚫 Gasten blokkeren | Lastposten blokkeren op gast-ID/IP (blocklist.txt) |
 | ⚙️ Alles instelbaar | Volledig-scherm instellingen met tabbladen (Algemeen, In beeld, Visuals, Afspelen, DJ, Gasten, Licht) en een zoekveld |
@@ -162,6 +167,12 @@ Tips voor een natuurlijk geluid:
 - Opnames worden gecachet in `piper/cache`; **🧹 Cache legen** ruimt ze op.
 
 Zonder Piper blijft de DJ stil (er is geen browserstem meer).
+
+### Nog natuurlijker: XTTS-v2 (NVIDIA-videokaart)
+
+1. Open de map `xtts` naast de exe en dubbelklik op `installeer-xtts.bat` (ca. 6 GB, 10–30 min; alles blijft in die map). Het script vraagt je akkoord met de licentie van het model (Coqui Public Model License: alleen niet-commercieel gebruik).
+2. Kies in ⚙ → **Virtuele DJ** → **Stem-engine: XTTS-v2**. De jukebox start de XTTS-server zelf (log: `xtts\xtts.log`) en praat met Piper zolang XTTS opstart of niet beschikbaar is.
+3. Probeer stemmen met **▶ Probeer** en **⏭**. Eigen stem klonen: zet een schone opname van 6–30 s als `.wav` in `xtts\stemmen`.
 
 ### De mappen
 

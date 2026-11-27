@@ -144,18 +144,22 @@ func findVoice(name string) (voiceInfo, bool) {
 // ---- instellingen per opname ----
 
 type sayOpts struct {
-	Rate    float64  `json:"rate"`    // 1 = tempo van de stem zelf; >1 sneller
-	Noise   float64  `json:"noise"`   // intonatie-variatie (0 = stem-standaard)
-	NoiseW  float64  `json:"noiseW"`  // ritme-variatie (0 = stem-standaard)
-	Pause   float64  `json:"pause"`   // stilte tussen zinnen in seconden
-	Speaker int      `json:"speaker"` // spreker bij meersprekermodellen
-	Fx      string   `json:"fx"`      // "", "radio", "galm", "arena"
-	Segs    []saySeg `json:"segs"`
+	Rate     float64  `json:"rate"`     // 1 = tempo van de stem zelf; >1 sneller
+	Noise    float64  `json:"noise"`    // intonatie-variatie (0 = stem-standaard)
+	NoiseW   float64  `json:"noiseW"`   // ritme-variatie (0 = stem-standaard)
+	Pause    float64  `json:"pause"`    // stilte tussen zinnen in seconden
+	Speaker  int      `json:"speaker"`  // spreker bij meersprekermodellen
+	Fx       string   `json:"fx"`       // "", "radio", "galm", "arena"
+	Engine   string   `json:"engine"`   // "piper" (standaard) of "xtts"
+	XSpeaker string   `json:"xspeaker"` // XTTS: ingebouwde stem of "eigen:<bestand>.wav"
+	XTemp    float64  `json:"xtemp"`    // XTTS: expressie (temperature)
+	Segs     []saySeg `json:"segs"`
 }
 
 type saySeg struct {
 	T     string `json:"t"`
 	Voice string `json:"voice"`
+	Lang  string `json:"lang"` // "nl" / "en" (gebruikt door XTTS)
 }
 
 func (o *sayOpts) clamp() {
@@ -173,6 +177,12 @@ func (o *sayOpts) clamp() {
 	}
 	if o.Speaker < 0 {
 		o.Speaker = 0
+	}
+	if o.XTemp < 0.1 || o.XTemp > 1.2 {
+		o.XTemp = 0.75
+	}
+	if o.Engine != "xtts" {
+		o.Engine = "piper"
 	}
 }
 
@@ -309,11 +319,11 @@ func handleSay2(w http.ResponseWriter, r *http.Request) {
 }
 
 func serveSay(w http.ResponseWriter, r *http.Request, o sayOpts) {
-	if piperBin() == "" {
+	o.clamp()
+	if o.Engine == "piper" && piperBin() == "" {
 		http.Error(w, "piper not installed", 404)
 		return
 	}
-	o.clamp()
 	total := 0
 	for i := range o.Segs {
 		if len(o.Segs[i].T) > 400 {
@@ -326,9 +336,9 @@ func serveSay(w http.ResponseWriter, r *http.Request, o sayOpts) {
 		return
 	}
 	h := sha1.New()
-	fmt.Fprintf(h, "v3|%.3f|%.3f|%.3f|%.3f|%d|%s|", o.Rate, o.Noise, o.NoiseW, o.Pause, o.Speaker, o.Fx)
+	fmt.Fprintf(h, "v4|%s|%s|%.3f|%.3f|%.3f|%.3f|%.3f|%d|%s|", o.Engine, o.XSpeaker, o.XTemp, o.Rate, o.Noise, o.NoiseW, o.Pause, o.Speaker, o.Fx)
 	for _, s := range o.Segs {
-		fmt.Fprintf(h, "%s\x1f%s\x1e", s.Voice, s.T)
+		fmt.Fprintf(h, "%s\x1f%s\x1f%s\x1e", s.Voice, s.Lang, s.T)
 	}
 	cacheDir := filepath.Join(piperDir(), "cache")
 	os.MkdirAll(cacheDir, 0755)
@@ -487,11 +497,21 @@ func synthConcat(o sayOpts, out string) error {
 		if txt == "" {
 			continue
 		}
-		v, ok := findVoice(s.Voice)
-		if !ok {
-			return fmt.Errorf("geen stem")
+		var wavPath string
+		var err error
+		if o.Engine == "xtts" {
+			lang := s.Lang
+			if lang != "en" {
+				lang = "nl"
+			}
+			wavPath, err = synthXtts(txt, lang, o)
+		} else {
+			v, ok := findVoice(s.Voice)
+			if !ok {
+				return fmt.Errorf("geen stem")
+			}
+			wavPath, err = synthOne(txt, v, o)
 		}
-		wavPath, err := synthOne(txt, v, o)
 		if err != nil {
 			return err
 		}

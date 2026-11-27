@@ -13,10 +13,12 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -133,6 +135,7 @@ func ensureDir(name, readme string) {
 }
 
 func bootstrap() {
+	bootstrapXtts()
 	ensureFile("index.html", embIndex)
 	ensureFile("remote.html", embRemote)
 	ensureFile("verzoek.html", embVerzoek)
@@ -140,7 +143,7 @@ func bootstrap() {
 	ensureFile("admin.txt", []byte("# Wachtwoord voor het beheer (telefoonbediening).\r\n# Laat leeg = geen wachtwoord. Zet hieronder je wachtwoord op een eigen regel:\r\n"))
 	ensureFile("blocklist.txt", []byte("# Geblokkeerde gast-ID's en IP-adressen (1 per regel). Beheerd via de bediening.\r\n"))
 	ensureFile("spotify-api.txt", []byte("# Spotify-zoeken (optioneel): maak een gratis app op https://developer.spotify.com/dashboard\r\n# en zet hieronder je Client ID en Client Secret, gescheiden door een dubbele punt:\r\n# abc123...:def456...\r\n"))
-	ensureFile("dj.txt", []byte("# Teksten voor de virtuele DJ. Regel begint met een categorie:\r\n#   intro:  = aankondiging van het nummer dat begint\r\n#   back:   = afkondiging vorige + door naar het nieuwe (echte-DJ-stijl)\r\n#   next:   = vooruitblik naar het volgende nummer\r\n#   filler: = losse feestkreet tussendoor\r\n#   shout:  = als een gast met naam een verzoek deed\r\n# Invoegvelden: {artiest} {titel} {volgende} {vorige} {naam} {feest}\r\nintro: Daar is 'ie dan - {titel} van {artiest}!\r\nintro: Handen de lucht in, hier komt {titel}!\r\nintro: Zet 'm op scherp, dit is {artiest} met {titel}!\r\nintro: Deze gaat helemaal los: {titel}!\r\nintro: Volume omhoog, {titel}, nu!\r\nintro: Iedereen naar de dansvloer, {titel} van {artiest}!\r\nintro: Speciaal voor jullie: {titel}!\r\nintro: We knallen door met {titel}!\r\nintro: Voel je 'm al aankomen? {titel}, komt-ie!\r\nintro: Eentje om uit je dak te gaan: {titel} van {artiest}!\r\nback: Dat was {vorige}... en we gaan meteen door met {titel}!\r\nback: Je hoorde net {vorige}, en nu: {titel} van {artiest}!\r\nback: Wat een plaat, {vorige}! Maar wacht, hier is {titel}!\r\nback: Applaus voor {vorige}! En dan nu {titel}!\r\nback: {vorige} de boeken in, en daar komt {titel}!\r\nback: Geen tijd om uit te rusten na {vorige}, hier is {titel}!\r\nback: Vers van net: {vorige}. Door naar {titel} van {artiest}!\r\nnext: Straks komt {volgende}, dus blijf staan!\r\nnext: Na deze: {volgende}. Je wilt dit niet missen!\r\nnext: Hou je vast, zo dadelijk knalt {volgende} eruit!\r\nnext: Warmloop maar vast, straks is het {volgende}!\r\nfiller: Wat een sfeer hier, ik hoor jullie helemaal!\r\nfiller: Handjes in de lucht, allemaal!\r\nfiller: De dansvloer staat op ontploffen!\r\nfiller: Iedereen lekker bezig? Ik hoor 'ja'!\r\nfiller: Nog even doorzakken, de nacht is nog jong!\r\nfiller: Dit feest gaat de boeken in!\r\nfiller: Voetjes van de vloer, kom op!\r\nfiller: Even een slokje pakken en we gaan weer!\r\nshout: Groot verzoek van {naam}, deze komt eraan!\r\nshout: {naam} vroeg erom, dus hier is 'ie!\r\nshout: Speciaal voor {naam}, geniet ervan!\r\nshout: Deze is helemaal voor {naam}!\r\nshout: {naam} heeft 'm aangevraagd, handen op elkaar!\r\n"))
+	ensureFile("dj.txt", []byte("# Teksten voor de virtuele DJ. Regel begint met een categorie:\r\n#   intro:  = aankondiging van het nummer dat begint\r\n#   back:   = afkondiging vorige + door naar het nieuwe (echte-DJ-stijl)\r\n#   next:   = vooruitblik naar het volgende nummer\r\n#   filler: = losse feestkreet tussendoor\r\n#   shout:  = als een gast met naam een verzoek deed\r\n# Slimme categorieen: laat: middernacht: snel: rustig: mijlpaal: feest:\r\n#   (leeg = ingebouwde voorbeelden; zie Instellingen > Virtuele DJ)\r\n# Invoegvelden: {artiest} {titel} {volgende} {vorige} {naam} {feest} {tijd} {bpm} {aantal}\r\nintro: Daar is 'ie dan - {titel} van {artiest}!\r\nintro: Handen de lucht in, hier komt {titel}!\r\nintro: Zet 'm op scherp, dit is {artiest} met {titel}!\r\nintro: Deze gaat helemaal los: {titel}!\r\nintro: Volume omhoog, {titel}, nu!\r\nintro: Iedereen naar de dansvloer, {titel} van {artiest}!\r\nintro: Speciaal voor jullie: {titel}!\r\nintro: We knallen door met {titel}!\r\nintro: Voel je 'm al aankomen? {titel}, komt-ie!\r\nintro: Eentje om uit je dak te gaan: {titel} van {artiest}!\r\nback: Dat was {vorige}... en we gaan meteen door met {titel}!\r\nback: Je hoorde net {vorige}, en nu: {titel} van {artiest}!\r\nback: Wat een plaat, {vorige}! Maar wacht, hier is {titel}!\r\nback: Applaus voor {vorige}! En dan nu {titel}!\r\nback: {vorige} de boeken in, en daar komt {titel}!\r\nback: Geen tijd om uit te rusten na {vorige}, hier is {titel}!\r\nback: Vers van net: {vorige}. Door naar {titel} van {artiest}!\r\nnext: Straks komt {volgende}, dus blijf staan!\r\nnext: Na deze: {volgende}. Je wilt dit niet missen!\r\nnext: Hou je vast, zo dadelijk knalt {volgende} eruit!\r\nnext: Warmloop maar vast, straks is het {volgende}!\r\nfiller: Wat een sfeer hier, ik hoor jullie helemaal!\r\nfiller: Handjes in de lucht, allemaal!\r\nfiller: De dansvloer staat op ontploffen!\r\nfiller: Iedereen lekker bezig? Ik hoor 'ja'!\r\nfiller: Nog even doorzakken, de nacht is nog jong!\r\nfiller: Dit feest gaat de boeken in!\r\nfiller: Voetjes van de vloer, kom op!\r\nfiller: Even een slokje pakken en we gaan weer!\r\nshout: Groot verzoek van {naam}, deze komt eraan!\r\nshout: {naam} vroeg erom, dus hier is 'ie!\r\nshout: Speciaal voor {naam}, geniet ervan!\r\nshout: Deze is helemaal voor {naam}!\r\nshout: {naam} heeft 'm aangevraagd, handen op elkaar!\r\n"))
 	ensureFile("teksten.txt", []byte("\xF0\x9F\x8E\x89 FEESTJE!!! \xF0\x9F\x8E\x89\r\n\xF0\x9F\x92\x83 Proficiat {naam}! \xF0\x9F\x95\xBA\r\n\xF0\x9F\xAA\xA9 Dansen alsof niemand kijkt! \xF0\x9F\xAA\xA9\r\n\xF0\x9F\x91\x91 {naam} is vandaag de baas! \xF0\x9F\x91\x91\r\n\xF0\x9F\x94\xA5 Deze DJ draait de pannen van het dak! \xF0\x9F\x94\xA5"))
 	ensureDir("gifs", "Leg hier feest-GIF's neer (.gif/.webp/.png). Funny mode laat ze door het beeld zweven; GIF's met 'cat' in de naam doen mee als dansende kat.")
 	ensureDir("muziek", "Leg hier je eigen mp3's (of m4a/ogg/flac). Naamgeving 'Artiest - Titel.mp3' wordt herkend. Toevoegen via de knop in de playlist.")
@@ -333,6 +336,15 @@ func main() {
 	root = filepath.Dir(exe)
 	bootstrap()
 	loadBlocked()
+	autostartXtts()
+	// XTTS-server mee afsluiten als de jukebox stopt (Ctrl+C of venster sluiten).
+	go func() {
+		c := make(chan os.Signal, 1)
+		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
+		<-c
+		stopXtts()
+		os.Exit(0)
+	}()
 
 	mux := http.NewServeMux()
 
@@ -663,6 +675,43 @@ func main() {
 	mux.HandleFunc("/now", func(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]interface{}{"t": time.Now().UnixMilli()})
 	})
+	// Instellingen in settings.json naast de exe (i.p.v. alleen in de browser),
+	// zodat ze een browser-reset overleven en mee kunnen op een USB-stick.
+	mux.HandleFunc("/settings", func(w http.ResponseWriter, r *http.Request) {
+		p := filepath.Join(root, "settings.json")
+		if r.Method == http.MethodPost {
+			if !isAdmin(r) {
+				http.Error(w, "forbidden", 403)
+				return
+			}
+			b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+			var probe map[string]interface{}
+			if json.Unmarshal(b, &probe) != nil {
+				http.Error(w, "bad json", 400)
+				return
+			}
+			pretty, _ := json.MarshalIndent(probe, "", "  ")
+			saveMu.Lock()
+			err := os.WriteFile(p+".tmp", pretty, 0644)
+			if err == nil {
+				err = os.Rename(p+".tmp", p)
+			}
+			saveMu.Unlock()
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			jsonOut(w, map[string]interface{}{"ok": true})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		if b, err := os.ReadFile(p); err == nil && len(bytes.TrimSpace(b)) > 0 {
+			w.Write(b)
+			return
+		}
+		w.Write([]byte("{}"))
+	})
 	// Systeem-audio-processor aan/uit (opt-in vanuit de client). Standaard uit.
 	mux.HandleFunc("/audioproc", func(w http.ResponseWriter, r *http.Request) {
 		SetAudioProc(r.URL.Query().Get("on") == "1")
@@ -673,6 +722,8 @@ func main() {
 	mux.HandleFunc("/say", handleSay)
 	mux.HandleFunc("/say2", handleSay2)
 	mux.HandleFunc("/dj-cache-clear", handleVoiceCacheClear)
+	mux.HandleFunc("/xtts-status", handleXttsStatus)
+	mux.HandleFunc("/healthcheck", handleHealthcheck)
 	mux.HandleFunc("/funnylist", func(w http.ResponseWriter, r *http.Request) {
 		out := []string{}
 		if b, err := os.ReadFile(filepath.Join(root, "teksten.txt")); err == nil {
