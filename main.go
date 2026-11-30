@@ -726,6 +726,7 @@ func main() {
 	mux.HandleFunc("/aidj/state", handleAiState)
 	mux.HandleFunc("/aidj/run", handleAiRun)
 	mux.HandleFunc("/aidj/status", handleAiStatus)
+	mux.HandleFunc("/aidj/names", handleAiNames)
 	mux.HandleFunc("/mcp", handleMCP)
 	mux.HandleFunc("/funnylist", func(w http.ResponseWriter, r *http.Request) {
 		out := []string{}

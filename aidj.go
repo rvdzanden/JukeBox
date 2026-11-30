@@ -35,33 +35,38 @@ import (
 // ---------- momentopname van het feest (van de speler) ----------
 
 type aiTrack struct {
-	ID       string  `json:"id"`
-	Artiest  string  `json:"artiest"`
-	Titel    string  `json:"titel"`
-	Bron     string  `json:"bron"` // youtube | mp3 | spotify
-	VideoID  string  `json:"videoId,omitempty"`
-	Src      string  `json:"src,omitempty"`
-	Verzoek  string  `json:"verzoek_van,omitempty"`
-	BPM      float64 `json:"bpm,omitempty"`
-	Gespeeld bool    `json:"al_gespeeld,omitempty"`
-	HeeftAK  bool    `json:"heeft_aankondiging,omitempty"`
+	ID        string  `json:"id"`
+	Artiest   string  `json:"artiest"`
+	Titel     string  `json:"titel"`
+	Bron      string  `json:"bron"` // youtube | mp3 | spotify
+	VideoID   string  `json:"videoId,omitempty"`
+	Src       string  `json:"src,omitempty"`
+	Verzoek   string  `json:"verzoek_van,omitempty"`
+	BPM       float64 `json:"bpm,omitempty"`
+	Gespeeld  bool    `json:"al_gespeeld,omitempty"`
+	HeeftAK   bool    `json:"heeft_aankondiging,omitempty"`
+	RuweTitel string  `json:"ruwe_titel,omitempty"` // zoals op YouTube/in de bestandsnaam
+	Kanaal    string  `json:"kanaal,omitempty"`
+	NaamOK    bool    `json:"naam_gecontroleerd,omitempty"`
+	Weetjes   int     `json:"weetjes,omitempty"`
 }
 
 type aiState struct {
-	Tijd      string            `json:"tijd"`
-	Feest     string            `json:"feest"`
-	Opdracht  string            `json:"opdracht_organisator"`
-	Huidig    *aiTrack          `json:"nu"`
-	Wachtrij  []aiTrack         `json:"wachtrij"`
-	Recent    []aiTrack         `json:"recent_gespeeld"`
-	Gedraaid  int               `json:"aantal_gedraaid"`
-	LiveBPM   float64           `json:"live_bpm,omitempty"`
-	Extra     map[string]string `json:"extra,omitempty"`
-	AlleIDs   []string          `json:"-"`
-	AlleVids  []string          `json:"bekende_videoIds,omitempty"`
-	Totaal    int               `json:"nummers_in_lijst"`
-	Shuffle   bool              `json:"shuffle"`
-	Verzoeken int               `json:"open_verzoeken,omitempty"`
+	Tijd            string            `json:"tijd"`
+	Feest           string            `json:"feest"`
+	Opdracht        string            `json:"opdracht_organisator"`
+	Huidig          *aiTrack          `json:"nu"`
+	Wachtrij        []aiTrack         `json:"wachtrij"`
+	Recent          []aiTrack         `json:"recent_gespeeld"`
+	Gedraaid        int               `json:"aantal_gedraaid"`
+	LiveBPM         float64           `json:"live_bpm,omitempty"`
+	Extra           map[string]string `json:"extra,omitempty"`
+	AlleIDs         []string          `json:"-"`
+	AlleVids        []string          `json:"bekende_videoIds,omitempty"`
+	Totaal          int               `json:"nummers_in_lijst"`
+	Shuffle         bool              `json:"shuffle"`
+	Verzoeken       int               `json:"open_verzoeken,omitempty"`
+	Ongecontroleerd []aiTrack         `json:"ongecontroleerd,omitempty"` // namen die nog nagekeken moeten worden
 }
 
 var (
@@ -72,6 +77,8 @@ var (
 	aiToken   string
 	aiMode    string // aankondigen | ordenen | volledig
 	aiAdds    int    // toevoegingen in deze ronde
+	aiNames   bool   // namen nakijken
+	aiFacts   string // uit | soms | vaak
 	aiLast    = map[string]interface{}{}
 	aiLog     []map[string]interface{}
 	aiLogin   = map[string]interface{}{}
@@ -170,14 +177,26 @@ func claudeLogin(force bool) map[string]interface{} {
 // ---------- een DJ-ronde ----------
 
 type aiRunReq struct {
-	Reason string `json:"reason"`
-	Model  string `json:"model"`
-	Mode   string `json:"mode"`
-	Brief  string `json:"brief"`
+	Reason  string `json:"reason"`
+	Model   string `json:"model"`
+	Mode    string `json:"mode"`
+	Brief   string `json:"brief"`
+	Namen   bool   `json:"namen"`
+	Weetjes string `json:"weetjes"`
+	Taak    string `json:"taak"` // "" = gewone ronde, "namen" = alleen namen nakijken
 }
 
 func aiToolsFor(mode string) []string {
 	t := []string{"bekijk_feest", "kondig_aan"}
+	if aiNames || (aiFacts != "" && aiFacts != "uit") {
+		t = append(t, "zoek_info", "zet_namen")
+	}
+	if aiFacts == "soms" || aiFacts == "vaak" {
+		t = append(t, "weetje")
+	}
+	if mode == "namen" {
+		return t
+	}
 	if mode == "ordenen" || mode == "volledig" {
 		t = append(t, "verplaats")
 	}
@@ -198,6 +217,25 @@ Vaste regels:
 - Het huidige nummer niet aanraken. Geen nummers die al gespeeld zijn of al in de lijst staan.
 - Geen expliciete of kwetsende teksten; het is een familiefeest tenzij de opdracht anders zegt.
 Sluit af met één korte zin (Nederlands) over wat je deze ronde gedaan hebt.`
+
+const aiSystemNames = `
+Namen nakijken (titels van YouTube en bestandsnamen zijn vaak rommelig):
+- Kijk elke ronde de eerstvolgende 2 à 3 nummers na waarbij naam_gecontroleerd ontbreekt (wachtrij eerst, daarna 'ongecontroleerd'). Gebruik ruwe_titel en kanaal om te zien wat het echt is.
+- Roep zoek_info aan met je beste gok van artiest en titel. Kies de treffer die klopt (MusicBrainz/Wikipedia) en leg die vast met zet_namen: de officiële schrijfwijze, zonder toevoegingen als "Official Video", "Remastered", "Lyrics" of "HD".
+- Vul spreek_artiest/spreek_titel alleen in als een Nederlandse voorleesstem het anders verkeerd zegt (afkortingen, rare spelling, tekens, cijfers): schrijf het zoals je het uitspreekt, bijv. "AC/DC" -> "ee see dee see", "P!nk" -> "Pink", "Måneskin" -> "Moneskin".
+- Vind je niets betrouwbaars, leg dan je beste opgeschoonde versie van de ruwe titel vast.
+- Gebruik in je aankondigingen altijd de opgeschoonde namen; staat er bij een nummer 'uitspraak', schrijf de namen dan zo.`
+
+const aiSystemNamesOnly = `Je helpt de DJ-stem van een feest-jukebox. Je taak deze ronde is alleen namen nakijken. Roep eerst bekijk_feest aan. Werk zoveel mogelijk nummers af (maximaal 12). Sluit af met één korte zin (Nederlands) over wat je gedaan hebt.
+`
+
+const aiSystemFacts = `
+Weetjes (de DJ vertelt ze halverwege een nummer, de muziek gaat even zachter):
+- Leg met de tool weetje een weetje vast voor %s. Alleen voor nummers in de wachtrij waarvoor weetjes nog 0 is.
+- Het weetje moet LETTERLIJK in het resultaat van zoek_info voor dat nummer staan (Wikipedia/MusicBrainz) — nooit iets uit je eigen geheugen. Controleer dat het artikel echt over dít nummer van déze artiest gaat.
+- Eén korte zin, hooguit 15 woorden, in spreektaal, die op zichzelf staat (de DJ zegt hem midden in het nummer), bijv. "Wist je dat «Radar Love» 3 weken op 1 stond in de Top 40?" of "Dit nummer was in 1990 een hit…"; schrijf getallen in cijfers. Mooi zijn: hoogste positie en aantal weken in de Nederlandse Top 40, het jaar, een opvallend record. Vermijd saaie feiten (labels, producers, albumnamen).
+- Let op: een hitnotering kan bij een heruitgave, remix of cover van iemand anders horen. Controleer dat het om déze uitvoering gaat en noem het jaar erbij als de notering niet uit het jaar van uitgave is (bijv. "stond in 2004 2 weken op 1").
+- Geef bij bron "wikipedia" of "musicbrainz" op.`
 
 const aiSystemFull = `
 Als volledige DJ mag je ook zoeken en toevoegen:
@@ -253,6 +291,15 @@ func aiRun(req aiRunReq) {
 	rand.Read(tok)
 	aiMu.Lock()
 	aiToken, aiMode, aiAdds = hex.EncodeToString(tok), mode, 0
+	aiNames, aiFacts = req.Namen, req.Weetjes
+	if aiFacts != "soms" && aiFacts != "vaak" {
+		aiFacts = "uit"
+	}
+	aiLooked = map[string]string{}
+	if req.Taak == "namen" {
+		aiMode, mode = "namen", "namen"
+		aiNames = true
+	}
 	tokStr := aiToken
 	aiMu.Unlock()
 
@@ -276,12 +323,27 @@ func aiRun(req aiRunReq) {
 	for i, t := range tools {
 		allowed[i] = "mcp__jukebox__" + t
 	}
-	facts := "Noem GEEN jaartallen, decennia, hitlijsten of andere weetjes over nummers of artiesten (die kloppen vaak niet). Praat over de sfeer, het feest, het tijdstip, de gasten en de overgang tussen nummers."
+	facts := "Noem in aankondigingen GEEN jaartallen, decennia, hitlijsten of andere weetjes over nummers of artiesten (die kloppen vaak niet). Praat over de sfeer, het feest, het tijdstip, de gasten en de overgang tussen nummers."
 	if model != "haiku" {
 		facts = "Noem alleen feiten (jaartallen, weetjes) waar je volkomen zeker van bent; twijfel je, laat het weg en praat over de sfeer, het feest en het moment."
 	}
+	if aiFacts != "uit" {
+		facts = "Noem in aankondigingen GEEN jaartallen, hitlijsten of weetjes uit je eigen geheugen (die kloppen vaak niet). Weetjes gaan alleen via de tool weetje (zie hieronder)."
+	}
 	sys := fmt.Sprintf(aiSystem, facts)
-	if mode == "volledig" {
+	if aiNames || aiFacts != "uit" {
+		sys += aiSystemNames
+	}
+	if aiFacts != "uit" {
+		freq := "ongeveer 1 op de 3 nummers, alleen als er echt iets leuks te vertellen is"
+		if aiFacts == "vaak" {
+			freq = "de meeste nummers, als de bron iets leuks oplevert"
+		}
+		sys += fmt.Sprintf(aiSystemFacts, freq)
+	}
+	if mode == "namen" {
+		sys = aiSystemNamesOnly + aiSystemNames
+	} else if mode == "volledig" {
 		sys += aiSystemFull
 	} else if mode == "aankondigen" {
 		sys += "\nJe mag deze ronde alleen aankondigen; de volgorde blijft zoals hij is."
@@ -290,8 +352,11 @@ func aiRun(req aiRunReq) {
 		sys += "\nOpdracht van de organisator: " + strings.TrimSpace(req.Brief)
 	}
 	prompt := fmt.Sprintf("Aanleiding: %s. Het is nu %s. Doe je DJ-ronde.", req.Reason, time.Now().Format("15:04"))
+	if mode == "namen" {
+		prompt = "Kijk de namen na van de nummers in 'ongecontroleerd' (en de wachtrij waar naam_gecontroleerd ontbreekt)."
+	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 240*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "-p", prompt,
 		"--model", model,
@@ -318,7 +383,7 @@ func aiRun(req aiRunReq) {
 	if json.Unmarshal(out, &j) != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if ctx.Err() != nil {
-			msg = "ronde duurde te lang (meer dan 150 s) en is afgebroken"
+			msg = "ronde duurde te lang (meer dan 4 minuten) en is afgebroken"
 		} else if msg == "" && err != nil {
 			msg = err.Error()
 		}
@@ -403,6 +468,14 @@ func aiToolDefs() map[string]map[string]interface{} {
 			"inputSchema": obj(map[string]interface{}{})},
 		"kondig_aan": {"description": "Leg de aankondiging vast die de DJ-stem uitspreekt zodra dit nummer begint. Max 2 korte zinnen; titels/artiesten tussen « ».",
 			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer uit de wachtrij"), "tekst": str("de aankondiging")}, "id", "tekst")},
+		"zoek_info": {"description": "Zoek een nummer op in MusicBrainz en Wikipedia (NL, anders EN). Geeft de officiële artiest/titel, het jaar, en uit Wikipedia de inleiding en de hitnoteringen. Nodig voor zet_namen en weetje.",
+			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer (uit nu, wachtrij of ongecontroleerd)"), "artiest": str("je beste gok van de artiest"), "titel": str("je beste gok van de titel, zonder 'Official Video' e.d.")}, "id", "titel")},
+		"zet_namen": {"description": "Leg de juiste artiest en titel vast (en eventueel hoe de stem ze moet uitspreken). Wordt bewaard en voortaan gebruikt.",
+			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "artiest": str("officiële artiest"), "titel": str("officiële titel"),
+				"spreek_artiest": str("alleen invullen als de uitspraak anders is dan de schrijfwijze"), "spreek_titel": str("idem voor de titel"),
+				"jaar": str("jaar van uitgave (4 cijfers), alleen als de bron het zegt")}, "id", "artiest", "titel")},
+		"weetje": {"description": "Leg een kort weetje over een nummer vast (uit de bron van zoek_info, deze ronde opgezocht). De DJ vertelt het halverwege het nummer.",
+			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "tekst": str("één korte zin, max ±15 woorden, getallen in cijfers"), "bron": str("wikipedia of musicbrainz")}, "id", "tekst", "bron")},
 		"verplaats": {"description": "Verplaats een nummer in de wachtrij. positie 1 = direct na het huidige nummer.",
 			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "positie": num("nieuwe plek in de wachtrij, 1 = als eerstvolgende")}, "id", "positie")},
 		"zoek_muziek": {"description": "Zoek nummers op YouTube en in de eigen mp3-map. Geeft kandidaten met videoId of mp3-pad.",
@@ -546,6 +619,8 @@ func aiCallTool(name string, a map[string]interface{}) (string, bool) {
 		return "Het jukebox-scherm is niet actief (geen recente gegevens). Probeer het later opnieuw.", true
 	}
 	switch name {
+	case "zoek_info", "zet_namen", "weetje":
+		return aiCallNameTool(name, a)
 	case "bekijk_feest":
 		b, _ := json.MarshalIndent(st, "", " ")
 		return string(b), false

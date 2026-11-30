@@ -178,6 +178,9 @@ Zonder Piper blijft de DJ stil (er is geen browserstem meer).
 
 De jukebox start Claude Code op je eigen pc met alléén een kleine jukebox-MCP-server (geen bestanden, shell of andere MCP-servers) en een geheime sleutel per ronde. Het verbruik telt mee voor de limieten van je Claude-abonnement; Haiku is zuinig. Lukt een ronde niet, dan valt de DJ terug op de vaste zinnen.
 
+**Namen nakijken en weetjes.** YouTube-titels en bestandsnamen zijn vaak rommelig ("Beggin' - Måneskin (Lyrics) 🎵"). Met **Namen nakijken** aan zoekt Claude elk nummer op in MusicBrainz en Wikipedia (via de jukebox zelf), legt de officiële artiest en titel vast en, waar nodig, hoe de stem ze moet uitspreken ("AC/DC" → "ee see dee see", "Måneskin" → "Moneskin"). Met **🔤 Laat Claude de namen in de lijst nakijken** doet hij de hele lijst vooraf (12 per keer; dit werkt ook als "Claude als DJ" uit staat). Alles komt in `namen.json` naast de exe, dus elk nummer wordt maar één keer opgezocht; ook de vaste DJ-zinnen gebruiken de nagekeken namen.
+Met **Weetjes** op *soms* of *vaak* vertelt de DJ ongeveer 40 s in een nummer een kort feitje, zoals "Wist je dat «Radar Love» 3 weken op 1 stond in de Top 40?". Een weetje mag alleen uit de Wikipedia/MusicBrainz-gegevens komen die Claude in dezelfde ronde voor dat nummer heeft opgezocht, en de jukebox weigert weetjes met getallen die niet in die bron staan.
+
 ### Nog natuurlijker: XTTS-v2 (NVIDIA-videokaart)
 
 1. Open de map `xtts` naast de exe en dubbelklik op `installeer-xtts.bat` (ca. 6 GB, 10–30 min; alles blijft in die map). Het script vraagt je akkoord met de licentie van het model (Coqui Public Model License: alleen niet-commercieel gebruik).
@@ -226,6 +229,7 @@ Jukebox.exe (Go)
 │   ├── index.html    → speler (front-end, beamer)
 │   ├── remote.html   → bediening (back-end, telefoon)
 │   └── verzoek.html  → gastenpagina
+├── /mcp, /aidj/*  → Claude als DJ (alleen lokaal, sleutel per ronde); namen.json
 ├── /resolve   → zoekt YouTube video-ID's
 ├── /oembed, /spoembed → titels ophalen
 ├── /save      → playlist opslaan (tracks.json)
