@@ -185,6 +185,8 @@ var CFGSPEC=[
           {k:'djEngine',t:'Stem-engine',type:'sel',opts:[['piper','Piper'],['xtts','XTTS-v2 (GPU)']]},
           {k:'djIntonation',t:'Intonatie',type:'sel',opts:[['calm','Rustig'],['voice','Zoals de stem'],['lively','Levendig'],['xlively','Extra levendig']]},
           {k:'djFx',t:'Stemklank',type:'sel',opts:[['','Puur'],['radio','Radio-DJ'],['galm','Radio + galm'],['arena','Arena']]}]},
+ {k:'aiDj',t:'🤖 Claude als DJ',d:'Claude beheert de wachtrij en schrijft de aankondigingen (je Claude-abonnement op de pc). Opdracht en vrijheid stel je op de pc in.',type:'bool',
+   extra:[{k:'aiDjMode',t:'Vrijheid',type:'sel',opts:[['aankondigen','Alleen aankondigen'],['ordenen','+ volgorde'],['volledig','Volledige DJ']]}]},
  {h:'Gasten'},
  {k:'requests',t:'🎤 Verzoeknummers',d:'Gasten kunnen nummers insturen via de verzoekpagina.',type:'bool'},
  {k:'reqAuto',t:'⚡ Automatisch toevoegen',d:'Uit = jij keurt elk verzoek hierboven goed. Aan = verzoeken gaan direct de lijst in.',type:'bool'},

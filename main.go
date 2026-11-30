@@ -361,6 +361,7 @@ func main() {
 		}
 		muClients.Unlock()
 	}
+	broadcastFn = broadcast
 	// Native audio-processor: vang systeemgeluid op (Windows loopback) en zend energie.
 	// ~30x per seconde: banden + BPM + tijdstip van de laatste beat (servertijd), zodat
 	// alle schermen zelf vloeiend de beat-fase kunnen uitrekenen.
@@ -439,38 +440,8 @@ func main() {
 		jsonOut(w, map[string]interface{}{"ok": true})
 	})
 	serverPort := new(int)
-	ytRe := regexp.MustCompile(`(?s)"videoId":"([a-zA-Z0-9_-]{11})".{0,600}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"`)
 	mux.HandleFunc("/ytsearch", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query().Get("q")
-		out := []map[string]string{}
-		if q != "" {
-			u := "https://www.youtube.com/results?search_query=" + url.QueryEscape(q) + "&hl=nl"
-			req, _ := http.NewRequest("GET", u, nil)
-			req.Header.Set("Accept-Language", "nl,en;q=0.9")
-			req.Header.Set("Cookie", "CONSENT=YES+1")
-			req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-			if resp, err := client().Do(req); err == nil {
-				body, _ := io.ReadAll(io.LimitReader(resp.Body, 3<<20))
-				resp.Body.Close()
-				seen := map[string]bool{}
-				for _, m := range ytRe.FindAllSubmatch(body, 12) {
-					id := string(m[1])
-					if seen[id] {
-						continue
-					}
-					seen[id] = true
-					title := string(m[2])
-					if t2, err := strconv.Unquote(`"` + title + `"`); err == nil {
-						title = t2
-					}
-					out = append(out, map[string]string{"videoId": id, "title": title})
-					if len(out) >= 6 {
-						break
-					}
-				}
-			}
-		}
-		jsonOut(w, out)
+		jsonOut(w, ytSearch(r.URL.Query().Get("q"), 6))
 	})
 	var spTokMu sync.Mutex
 	spTok := ""
@@ -752,6 +723,10 @@ func main() {
 	mux.HandleFunc("/dj-cache-clear", handleVoiceCacheClear)
 	mux.HandleFunc("/xtts-status", handleXttsStatus)
 	mux.HandleFunc("/healthcheck", handleHealthcheck)
+	mux.HandleFunc("/aidj/state", handleAiState)
+	mux.HandleFunc("/aidj/run", handleAiRun)
+	mux.HandleFunc("/aidj/status", handleAiStatus)
+	mux.HandleFunc("/mcp", handleMCP)
 	mux.HandleFunc("/funnylist", func(w http.ResponseWriter, r *http.Request) {
 		out := []string{}
 		if b, err := os.ReadFile(filepath.Join(root, "teksten.txt")); err == nil {
@@ -916,6 +891,7 @@ func main() {
 		return
 	}
 	*serverPort = port
+	serverPortVal = port
 	u := fmt.Sprintf("http://localhost:%d/", port)
 	fmt.Println()
 	fmt.Println("  Jukebox draait op " + u)
@@ -930,6 +906,46 @@ func main() {
 		}
 	}
 	fmt.Println()
-	go openBrowser(u)
+	if os.Getenv("JUKEBOX_NOBROWSER") == "" { // bv. voor tests of een server zonder scherm
+		go openBrowser(u)
+	}
 	http.Serve(ln, mux)
+}
+
+var ytRe = regexp.MustCompile(`(?s)"videoId":"([a-zA-Z0-9_-]{11})".{0,600}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"`)
+
+// ytSearch zoekt op YouTube (zonder API-sleutel) en geeft videoId + titel terug.
+func ytSearch(q string, max int) []map[string]string {
+	out := []map[string]string{}
+	if q == "" {
+		return out
+	}
+	u := "https://www.youtube.com/results?search_query=" + url.QueryEscape(q) + "&hl=nl"
+	req, _ := http.NewRequest("GET", u, nil)
+	req.Header.Set("Accept-Language", "nl,en;q=0.9")
+	req.Header.Set("Cookie", "CONSENT=YES+1")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+	resp, err := client().Do(req)
+	if err != nil {
+		return out
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 3<<20))
+	resp.Body.Close()
+	seen := map[string]bool{}
+	for _, m := range ytRe.FindAllSubmatch(body, 2*max+4) {
+		id := string(m[1])
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		title := string(m[2])
+		if t2, err := strconv.Unquote(`"` + title + `"`); err == nil {
+			title = t2
+		}
+		out = append(out, map[string]string{"videoId": id, "title": title})
+		if len(out) >= max {
+			break
+		}
+	}
+	return out
 }

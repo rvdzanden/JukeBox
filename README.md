@@ -35,6 +35,7 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🤳 Selfie-inzendingen | Gasten sturen een selfie (opgeslagen in selfies/), verschijnt als pop-up en in de fotoshow |
 | 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
 | 🎙️ Virtuele DJ | Spraak-DJ (Piper, offline) die nummers aankondigt, afkondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
+| 🤖 Claude als DJ | Claude (via je eigen Claude Code-inlog en -abonnement) bekijkt tijdens het feest de wachtrij, ordent of voegt nummers toe en schrijft per nummer een eigen aankondiging; alleen toegang tot de jukebox, verzoeknummers van gasten blijven beschermd |
 | 🧠 XTTS-v2 (GPU) | Optionele, veel natuurlijkere DJ-stem op je NVIDIA-videokaart; één stem voor Nederlands én Engels, eigen stem klonen kan; valt automatisch terug op Piper |
 | 🗓️ Slimme DJ-teksten | Geen herhaling, en regels voor laat op de avond, middernacht, tempo (BPM), mijlpalen en de feestnaam, met velden {tijd} {bpm} {aantal} |
 | 🗣️ Natuurlijke stem | Instelbare intonatie, pauzes en tempo, radio-klank en galm; Engelse titels in een Engelse stem; YouTube-titels worden opgeschoond (geen “Official Video”/“VEVO”) |
@@ -168,6 +169,14 @@ Tips voor een natuurlijk geluid:
 - Opnames worden gecachet in `piper/cache`; **🧹 Cache legen** ruimt ze op.
 
 Zonder Piper blijft de DJ stil (er is geen browserstem meer).
+
+### Claude als DJ (met je Claude-abonnement)
+
+1. Installeer Claude Code (zit ook in de Claude-desktopapp) en log in met je Claude-account: open een terminal, typ `claude` en daarna `/login`.
+2. Zet in ⚙ → **Virtuele DJ** → **Claude als DJ** aan, kies de vrijheid (alleen aankondigen / ook de volgorde / volledige DJ) en schrijf een korte opdracht ("Lola wordt 40, veel jaren 80, geen hardstyle").
+3. Bij elk nieuw nummer (instelbaar) doet Claude een ronde van ~30 s: feest bekijken, wachtrij bijsturen en aankondigingen schrijven, die de DJ-stem uitspreekt.
+
+De jukebox start Claude Code op je eigen pc met alléén een kleine jukebox-MCP-server (geen bestanden, shell of andere MCP-servers) en een geheime sleutel per ronde. Het verbruik telt mee voor de limieten van je Claude-abonnement; Haiku is zuinig. Lukt een ronde niet, dan valt de DJ terug op de vaste zinnen.
 
 ### Nog natuurlijker: XTTS-v2 (NVIDIA-videokaart)
 
