@@ -728,7 +728,7 @@ body.lyron #stagetitle{opacity:0!important}
         </div>
         <div class="set wide">
           <div class="lbl"><b>DJ-teksten</b></div>
-          <div class="desc">Regel begint met een categorie: <b>intro: back: next: filler: shout:</b> en de slimme categorieën <b>laat:</b> (na 23 uur), <b>middernacht:</b>, <b>snel:</b> / <b>rustig:</b> (op het gemeten tempo, halverwege een nummer), <b>mijlpaal:</b> (elke 25 nummers), <b>feest:</b> (met feestnaam) en <b>jingle:</b> (radiojingles). Velden: {artiest} {titel} {volgende} {vorige} {naam} {feest} {tijd} {bpm} {aantal} {dj}. Lege slimme categorieën gebruiken ingebouwde voorbeeldregels. Recent gebruikte regels worden even overgeslagen.</div>
+          <div class="desc">Regel begint met een categorie: <b>intro: back: next: filler: shout:</b> en de slimme categorieën <b>laat:</b> (na 23 uur), <b>middernacht:</b>, <b>snel:</b> / <b>rustig:</b> (bij de aankondiging, op het tempo van het nummer), <b>mijlpaal:</b> (elke 25 nummers), <b>feest:</b> (met feestnaam) en <b>jingle:</b> (radiojingles). Velden: {artiest} {titel} {volgende} {vorige} {naam} {feest} {tijd} {bpm} {aantal} {dj}. Lege slimme categorieën gebruiken ingebouwde voorbeeldregels. Recent gebruikte regels worden even overgeslagen.</div>
           <div class="sub"><textarea id="sDjList" style="width:100%;min-height:150px;padding:9px;border-radius:9px;border:1px solid #2a2e3f;background:#0b0d16;color:var(--text);font-size:12.5px;font-family:inherit;resize:vertical"></textarea>
             <button class="btn" id="sDjSave" style="font-size:13px;padding:8px 12px;margin-top:8px">💾 Teksten opslaan</button>
             <button class="btn" id="sDjAddEx" style="font-size:13px;padding:8px 12px;margin-top:8px">➕ Voorbeeldregels slimme categorieën toevoegen</button>
@@ -3295,11 +3295,13 @@ function djTijd(d){
     default:return 'vijf voor '+hr(h+1);
   }
 }
+// tempo van een nummer zelf (gemeten bij de analyse van eigen mp3's); live-tempo hoort bij het vórige nummer
+function djTrackBpm(t){var a=t&&t.src&&LOUD[t.src];return a&&a.bpm?Math.round(a.bpm):0;}
 function djLiveBpm(){return (BEAT.live&&BEAT.conf>=0.3)?Math.round(BEAT.bpm):0;}
 function djCtxFor(t,nx,prevT){
   var n=djTrackNames(t,true), nn=nx?djTrackNames(nx,true):{titel:''}, pn=prevT?djTrackNames(prevT,true):{titel:''};
   return {artiest:n.artiest,titel:n.titel,volgende:nn.titel,vorige:pn.titel,naam:t.reqBy||'',feest:(CFG.partyName||'').trim(),
-    tijd:djTijd(),bpm:djLiveBpm()||'',aantal:djPlayedCount+1,dj:(CFG.djName||'').trim()};
+    tijd:djTijd(),bpm:djTrackBpm(t)||'',aantal:djPlayedCount+1,dj:(CFG.djName||'').trim()};
 }
 function djChooseLine(t,nx,hasPrev){
   if(t.reqBy&&DJLINES.shout.length)return djPick('shout');                   // shoutout: altijd
@@ -3309,6 +3311,8 @@ function djChooseLine(t,nx,hasPrev){
   var chat=(CFG.djChat||0)/100;
   if(chat>0&&(hr>=23||hr<5)&&Math.random()<0.18&&DJLINES.laat.length)return djPick('laat');
   if(chat>0&&(CFG.partyName||'').trim()&&Math.random()<0.08&&DJLINES.feest.length)return djPick('feest');
+  var tb=djTrackBpm(t), tcat=tb>=125?'snel':(tb&&tb<=95)?'rustig':'';
+  if(chat>0&&tcat&&DJLINES[tcat].length&&Math.random()<0.12)return djPick(tcat);   // tempo-zin bij de aankondiging
   if(Math.random()>=((CFG.djChat||0)/100))return '';                          // praatgraagheid
   var r=Math.random();
   if(hasPrev&&DJLINES.back.length&&r<0.42)return djPick('back');             // afkondiging vorige + door naar nu
@@ -3316,20 +3320,10 @@ function djChooseLine(t,nx,hasPrev){
   if(r<0.86&&nx)return djPick('next');
   return djPick('filler');
 }
-// Halverwege een nummer af en toe iets over het tempo zeggen (alleen als de BPM echt gemeten wordt).
 var djMidT=null, djFactsSaid={};
-// Halverwege een nummer af en toe iets over het tempo (nooit weetjes: die horen bij de aan-/afkondiging).
-function djScheduleMid(t){
-  clearTimeout(djMidT);
-  djMidT=setTimeout(function(){
-    if(!CFG.dj||TRACKS[idx]!==t||userPaused)return;
-    var bpm=djLiveBpm(); if(!bpm)return;
-    var cat=bpm>=125?'snel':bpm<=95?'rustig':''; if(!cat||!DJLINES[cat].length)return;
-    if(Math.random()>((CFG.djChat||0)/100)*0.35)return;
-    var n=djTrackNames(t,true);
-    djSpeakLine(djPick(cat),{titel:n.titel,artiest:n.artiest,bpm:bpm,tijd:djTijd(),feest:(CFG.partyName||'').trim(),aantal:djPlayedCount});
-  },48000);
-}
+// De DJ praat alleen bij de aan- of afkondiging, nooit midden in een nummer.
+// (Bleef bestaan voor oude aanroepen; zet alleen een eventuele oude timer uit.)
+function djScheduleMid(t){clearTimeout(djMidT);}
 /* --- weetjes (opgezocht door Claude) bij de overgang: afkondiging van het vorige
    nummer óf aankondiging van het nieuwe, nooit midden in een nummer --- */
 function djFactsOf(tr){
