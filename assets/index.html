@@ -645,7 +645,7 @@
             <span class="desc" style="margin:0">Claude zoekt titels en artiesten op (MusicBrainz, Wikipedia), schoont ze op en legt vast hoe de stem ze uitspreekt. Eén keer per nummer; bewaard in namen.json.</span></div>
           <div class="extra"><span class="k">Weetjes</span>
             <select id="sAiWeetjes"><option value="uit">Uit</option><option value="soms">Soms (± 1 op de 3 nummers)</option><option value="vaak">Vaak</option></select>
-            <span class="desc" style="margin:0">Kort feitje halverwege het nummer, zoals "stond 3 weken op 1 in de Top 40". Alleen uit Wikipedia/MusicBrainz, nooit verzonnen.</span></div>
+            <span class="desc" style="margin:0">Kort feitje bij de aankondiging of afkondiging van een nummer (nooit midden in een nummer), zoals "stond 3 weken op 1 in de Top 40". Alleen uit Wikipedia/MusicBrainz, nooit verzonnen.</span></div>
           <div class="extra"><button class="btn" id="sAiNamenRun" style="padding:8px 12px;font-size:13px">🔤 Laat Claude de namen in de lijst nakijken</button>
             <span id="sAiNamenStat" style="font-size:12.5px;color:var(--dim)"></span>
             <button class="btn" id="sAiNamenWis" style="padding:6px 10px;font-size:12px">Wis nagekeken namen</button></div>
@@ -2083,8 +2083,11 @@ function aiHandle(m){
   } else if(m.action==='announce'){
     AIDJ_LINES[String(m.id)]=String(m.text||'');
     aiPostState();
-    var nx=djNextOf(idx);   // eerstvolgende? dan de stem alvast laten renderen
-    if(nx&&String(nx.id)===String(m.id)&&CFG.dj){var sg=aiLineSegs(m.text);if(sg.length)djFetch(sg).catch(function(){});}
+    var nx=djNextOf(idx);   // eerstvolgende? dan de stem (met eventueel weetje) alvast laten renderen
+    if(nx&&String(nx.id)===String(m.id)&&CFG.dj){
+      if(djPlanned&&String(djPlanned.id)===String(m.id))djPlanAi(String(m.text||''));
+      else{var sg=aiLineSegs(m.text);if(sg.length)djFetch(sg).catch(function(){});}
+    }
   } else if(m.action==='names'&&m.key){
     NAMES[m.key]=m.naam||{};aiNamenStat();aiPostState();
   } else if(m.action==='namesreload'){
@@ -3215,25 +3218,55 @@ function djChooseLine(t,nx,hasPrev){
 }
 // Halverwege een nummer af en toe iets over het tempo zeggen (alleen als de BPM echt gemeten wordt).
 var djMidT=null, djFactsSaid={};
+// Halverwege een nummer af en toe iets over het tempo (nooit weetjes: die horen bij de aan-/afkondiging).
 function djScheduleMid(t){
   clearTimeout(djMidT);
-  var nm=NAMES[trackKey(t)], wj=(CFG.aiDjWeetjes&&CFG.aiDjWeetjes!=='uit'&&nm&&nm.weetjes&&nm.weetjes.length)?nm.weetjes:null;
   djMidT=setTimeout(function(){
     if(!CFG.dj||TRACKS[idx]!==t||userPaused)return;
-    if(wj){   // weetje (opgezocht door Claude) gaat vóór de tempo-opmerking
-      var fresh=wj.filter(function(w){return !djFactsSaid[w.tekst];}), w=(fresh.length?fresh:wj)[Math.floor(Math.random()*(fresh.length?fresh:wj).length)];
-      djFactsSaid[w.tekst]=1;
-      var sg=aiLineSegs(w.tekst); if(sg.length){djPlaySegs(sg);return;}
-    }
     var bpm=djLiveBpm(); if(!bpm)return;
     var cat=bpm>=125?'snel':bpm<=95?'rustig':''; if(!cat||!DJLINES[cat].length)return;
     if(Math.random()>((CFG.djChat||0)/100)*0.35)return;
     var n=djTrackNames(t,true);
     djSpeakLine(djPick(cat),{titel:n.titel,artiest:n.artiest,bpm:bpm,tijd:djTijd(),feest:(CFG.partyName||'').trim(),aantal:djPlayedCount});
-  },wj?40000:48000);
+  },48000);
+}
+/* --- weetjes (opgezocht door Claude) bij de overgang: afkondiging van het vorige
+   nummer óf aankondiging van het nieuwe, nooit midden in een nummer --- */
+function djFactsOf(tr){
+  if(!tr||!CFG.aiDjWeetjes||CFG.aiDjWeetjes==='uit')return [];
+  var nm=NAMES[trackKey(tr)];
+  return ((nm&&nm.weetjes)||[]).filter(function(w){return w&&w.tekst&&!djFactsSaid[w.tekst];});
+}
+function djFactPlan(t,prev){
+  var cf=djFactsOf(t), pf=(prev&&prev!==t)?djFactsOf(prev):[];
+  var pick=function(a){return a[Math.floor(Math.random()*a.length)];};
+  if(pf.length&&(!cf.length||Math.random()<0.5))return {kind:'af',tr:prev,w:pick(pf)};
+  // alleen het nieuwe nummer heeft een weetje: de helft van de keren bewaren voor zijn afkondiging
+  if(cf.length&&(pf.length||Math.random()<0.5))return {kind:'aan',tr:t,w:pick(cf)};
+  return null;
+}
+// plak spraakstukken aan elkaar; zelfde stem/taal -> één stuk, zodat de stem een echte zinspauze neemt
+function djJoinSegs(a,b){
+  var out=a.map(function(x){return {t:x.t,voice:x.voice,lang:x.lang};});
+  b.forEach(function(x){var l=out[out.length-1];
+    if(l&&l.voice===x.voice&&l.lang===x.lang)l.t=l.t.replace(/\s*$/,' ')+x.t.replace(/^\s*/,'');
+    else out.push({t:x.t,voice:x.voice,lang:x.lang});});
+  return out;
+}
+function djWithFact(main,fp){
+  main=main||[];
+  if(!fp)return main;
+  var txt=String(fp.w.tekst);
+  if(fp.kind==='af'){
+    var n=djTrackNames(fp.tr,true);
+    var pre=txt.indexOf('«')>=0?(n.artiest?'Dat was «'+n.artiest+'»! ':'')
+      :'Dat was «'+n.titel+'»'+(n.artiest?' van «'+n.artiest+'»':'')+'. ';
+    return djJoinSegs(aiLineSegs(pre+txt),main);
+  }
+  return djJoinSegs(main,aiLineSegs(txt));
 }
 function djNextOf(i){var p=order.indexOf(i);return (order.length>1)?TRACKS[order[(p+1)%order.length]]:null;}
-// Bereid de aankondiging voor het VOLGENDE nummer alvast voor (Piper rendert in de
+// Bereid de aankondiging voor het VOLGENDE nummer alvast voor (de stem rendert in de
 // cache), zodat de DJ meteen bij de start van het nummer inzet i.p.v. na een seconde.
 function djPlanNext(){
   djPlanned=null;
@@ -3242,24 +3275,38 @@ function djPlanNext(){
   var nx2=TRACKS[order[(order.indexOf(TRACKS.indexOf(nx))+1)%order.length]];
   var line=djChooseLine(nx,nx2,true);
   var ctx=djCtxFor(nx,nx2,t);
-  djPlanned={id:nx.id,prev:t.id,line:line,ctx:ctx};
-  if(line){var segs=djLineSegs(line,ctx);if(segs.length)djFetch(segs).catch(function(){});}
+  var fact=djFactPlan(nx,t);
+  djPlanned={id:nx.id,prev:t.id,line:line,ctx:ctx,fact:fact};
+  djPlanned.segs=djWithFact(line?djLineSegs(line,ctx):[],fact);
+  if(djPlanned.segs.length)djFetch(djPlanned.segs).catch(function(){});
+  var al=CFG.aiDj&&AIDJ_LINES[String(nx.id)];
+  if(al)djPlanAi(al);
+}
+// Claude schreef een aankondiging voor het geplande nummer: samen met het weetje alvast renderen
+function djPlanAi(text){
+  if(!djPlanned)return;
+  djPlanned.aiLine=text;djPlanned.aiSegs=djWithFact(aiLineSegs(text),djPlanned.fact);
+  if(djPlanned.aiSegs.length)djFetch(djPlanned.aiSegs).catch(function(){});
 }
 function djAnnounce(){
   if(!CFG.dj||IS_DISPLAY)return;
   var t=TRACKS[idx];if(!t)return;
+  var prev=djPrev;
+  var planned=(djPlanned&&djPlanned.id===t.id&&(!prev||djPlanned.prev===prev.id))?djPlanned:null;
+  var fp=planned?planned.fact:djFactPlan(t,prev);
+  if(fp&&djFactsSaid[fp.w.tekst])fp=null;
+  var same=planned&&planned.fact===fp, segs;
   var aiLine=CFG.aiDj&&AIDJ_LINES[String(t.id)];
   if(aiLine){   // Claude schreef een aankondiging voor dit nummer
-    var sg=aiLineSegs(aiLine);setTimeout(function(){djPlaySegs(sg);},450);
-    djPrev=t;djPlayedCount++;djScheduleMid(t);setTimeout(djPlanNext,8000);return;
-  }
-  var nx=djNextOf(idx), line, ctx;
-  if(djPlanned&&djPlanned.id===t.id&&(!djPrev||djPlanned.prev===djPrev.id)&&!(t.reqBy&&djPlanned.line===''&&DJLINES.shout.length)){
-    line=djPlanned.line;ctx=djPlanned.ctx;
+    segs=(same&&planned.aiLine===aiLine&&planned.aiSegs)||djWithFact(aiLineSegs(aiLine),fp);
   } else {
-    line=djChooseLine(t,nx,!!djPrev);ctx=djCtxFor(t,nx,djPrev);
+    var nx=djNextOf(idx), line, ctx;
+    if(planned&&!(t.reqBy&&planned.line===''&&DJLINES.shout.length)){line=planned.line;ctx=planned.ctx;}
+    else{line=djChooseLine(t,nx,!!prev);ctx=djCtxFor(t,nx,prev);}
+    segs=(same&&planned.line===line&&planned.segs)||djWithFact(line?djLineSegs(line,ctx):[],fp);
   }
-  if(line){var lc=line,cc=ctx;setTimeout(function(){djSpeakLine(lc,cc);},450);}
+  if(fp)djFactsSaid[fp.w.tekst]=1;
+  if(segs&&segs.length){var sg=segs;setTimeout(function(){djPlaySegs(sg);},450);}
   djPrev=t;djPlayedCount++;
   djScheduleMid(t);
   setTimeout(djPlanNext,8000);   // ruim na de aankondiging, zodat die niet hoeft te wachten

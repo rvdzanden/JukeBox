@@ -513,7 +513,7 @@ func aiCallNameTool(name string, a map[string]interface{}) (string, bool) {
 		}
 		aiMu.Unlock()
 		aiLogAction("weetje", t.Titel+": "+txt+" ("+bron+")")
-		return "Weetje opgeslagen; de DJ vertelt het halverwege het nummer.", false
+		return "Weetje opgeslagen; de DJ vertelt het bij de aan- of afkondiging van dit nummer.", false
 	}
 	return "onbekende tool", true
 }

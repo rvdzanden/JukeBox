@@ -230,10 +230,10 @@ const aiSystemNamesOnly = `Je helpt de DJ-stem van een feest-jukebox. Je taak de
 `
 
 const aiSystemFacts = `
-Weetjes (de DJ vertelt ze halverwege een nummer, de muziek gaat even zachter):
+Weetjes (de DJ vertelt ze bij de aankondiging of de afkondiging van het nummer, nooit midden in het nummer):
 - Leg met de tool weetje een weetje vast voor %s. Alleen voor nummers in de wachtrij waarvoor weetjes nog 0 is.
 - Het weetje moet LETTERLIJK in het resultaat van zoek_info voor dat nummer staan (Wikipedia/MusicBrainz) — nooit iets uit je eigen geheugen. Controleer dat het artikel echt over dít nummer van déze artiest gaat.
-- Eén korte zin, hooguit 15 woorden, in spreektaal, die op zichzelf staat (de DJ zegt hem midden in het nummer), bijv. "Wist je dat «Radar Love» 3 weken op 1 stond in de Top 40?" of "Dit nummer was in 1990 een hit…"; schrijf getallen in cijfers. Mooi zijn: hoogste positie en aantal weken in de Nederlandse Top 40, het jaar, een opvallend record. Vermijd saaie feiten (labels, producers, albumnamen).
+- Eén korte zin, hooguit 15 woorden, in spreektaal, die op zichzelf staat en de titel tussen « » noemt (hij kan vóór of ná het nummer klinken; dus niet "dit nummer"), bijv. "«Radar Love» stond in 1973 3 weken op 1 in de Top 40." Zet het weetje dus NIET ook in je aankondiging; schrijf getallen in cijfers. Mooi zijn: hoogste positie en aantal weken in de Nederlandse Top 40, het jaar, een opvallend record. Vermijd saaie feiten (labels, producers, albumnamen).
 - Let op: een hitnotering kan bij een heruitgave, remix of cover van iemand anders horen. Controleer dat het om déze uitvoering gaat en noem het jaar erbij als de notering niet uit het jaar van uitgave is (bijv. "stond in 2004 2 weken op 1").
 - Geef bij bron "wikipedia" of "musicbrainz" op.`
 
@@ -474,7 +474,7 @@ func aiToolDefs() map[string]map[string]interface{} {
 			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "artiest": str("officiële artiest"), "titel": str("officiële titel"),
 				"spreek_artiest": str("alleen invullen als de uitspraak anders is dan de schrijfwijze"), "spreek_titel": str("idem voor de titel"),
 				"jaar": str("jaar van uitgave (4 cijfers), alleen als de bron het zegt")}, "id", "artiest", "titel")},
-		"weetje": {"description": "Leg een kort weetje over een nummer vast (uit de bron van zoek_info, deze ronde opgezocht). De DJ vertelt het halverwege het nummer.",
+		"weetje": {"description": "Leg een kort weetje over een nummer vast (uit de bron van zoek_info, deze ronde opgezocht). De DJ vertelt het bij de aan- of afkondiging.",
 			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "tekst": str("één korte zin, max ±15 woorden, getallen in cijfers"), "bron": str("wikipedia of musicbrainz")}, "id", "tekst", "bron")},
 		"verplaats": {"description": "Verplaats een nummer in de wachtrij. positie 1 = direct na het huidige nummer.",
 			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "positie": num("nieuwe plek in de wachtrij, 1 = als eerstvolgende")}, "id", "positie")},
