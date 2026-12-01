@@ -36,6 +36,9 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🎧 Auto-DJ | Lege lijst? Jukebox zoekt zelf verwante nummers bij |
 | 🎙️ Virtuele DJ | Spraak-DJ (Piper, offline) die nummers aankondigt, afkondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
 | 🤖 Claude als DJ | Claude (via je eigen Claude Code-inlog en -abonnement) bekijkt tijdens het feest de wachtrij, ordent of voegt nummers toe en schrijft per nummer een eigen aankondiging; alleen toegang tot de jukebox, verzoeknummers van gasten blijven beschermd |
+| 🎤 Meezingteksten | Songtekst onderin beeld, gelijk met de muziek (karaoke), via LRCLIB; alleen als de lengte klopt, bewaard in `teksten-cache` |
+| 📻 Jingles | Af en toe een radiojingle in de DJ-stem (ook je eigen XTTS-stem) met radio-effect en geluidseffect; teksten onder `jingle:` in dj.txt |
+| 🌙 Opbouw van de avond | Claude volgt opwarmen → piek → afbouw → vaste afsluiter op de eindtijd, en weegt reacties en skip-stemmen per nummer mee |
 | 🧠 XTTS-v2 (GPU) | Optionele, veel natuurlijkere DJ-stem op je NVIDIA-videokaart; één stem voor Nederlands én Engels, eigen stem klonen kan; valt automatisch terug op Piper |
 | 🗓️ Slimme DJ-teksten | Geen herhaling, en regels voor laat op de avond, middernacht, tempo (BPM), mijlpalen en de feestnaam, met velden {tijd} {bpm} {aantal} |
 | 🗣️ Natuurlijke stem | Instelbare intonatie, pauzes en tempo, radio-klank en galm; Engelse titels in een Engelse stem; YouTube-titels worden opgeschoond (geen “Official Video”/“VEVO”) |
@@ -177,6 +180,8 @@ Zonder Piper blijft de DJ stil (er is geen browserstem meer).
 3. Bij elk nieuw nummer (instelbaar) doet Claude een ronde van ~30 s: feest bekijken, wachtrij bijsturen en aankondigingen schrijven, die de DJ-stem uitspreekt.
 
 De jukebox start Claude Code op je eigen pc met alléén een kleine jukebox-MCP-server (geen bestanden, shell of andere MCP-servers) en een geheime sleutel per ronde. Het verbruik telt mee voor de limieten van je Claude-abonnement; Haiku is zuinig. Lukt een ronde niet, dan valt de DJ terug op de vaste zinnen.
+
+**Opbouw van de avond.** Zet bij Claude als DJ **🌙 Opbouw van de avond** aan en vul begin, piek, einde en een afsluiter in (bijv. 20:00 / 23:00 / 01:00, "Guus Meeuwis - Het Is Een Nacht"). Claude krijgt elke ronde de fase (opwarmen, opbouw, piek, afbouw, afsluiter) en per nummer hoe de gasten reageerden: live reacties, skip-stemmen, weggestemd of vroeg overgeslagen. Het afsluitnummer zet hij tegen de eindtijd vooraan en kondigt hij aan als laatste nummer.
 
 **Namen nakijken en weetjes.** YouTube-titels en bestandsnamen zijn vaak rommelig ("Beggin' - Måneskin (Lyrics) 🎵"). Met **Namen nakijken** aan zoekt Claude elk nummer op in MusicBrainz en Wikipedia (via de jukebox zelf), legt de officiële artiest en titel vast en, waar nodig, hoe de stem ze moet uitspreken ("AC/DC" → "ee see dee see", "Måneskin" → "Moneskin"). Met **🔤 Laat Claude de namen in de lijst nakijken** doet hij de hele lijst vooraf (12 per keer; dit werkt ook als "Claude als DJ" uit staat). Alles komt in `namen.json` naast de exe, dus elk nummer wordt maar één keer opgezocht; ook de vaste DJ-zinnen gebruiken de nagekeken namen.
 Met **Weetjes** op *soms* of *vaak* vertelt de DJ bij de aankondiging of de afkondiging ("Dat was «Golden Earring»! …") een kort feitje, zoals "«Radar Love» stond in 1973 3 weken op 1 in de Top 40." — nooit midden in een nummer. Een weetje mag alleen uit de Wikipedia/MusicBrainz-gegevens komen die Claude in dezelfde ronde voor dat nummer heeft opgezocht, en de jukebox weigert weetjes met getallen die niet in die bron staan.

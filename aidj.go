@@ -52,21 +52,23 @@ type aiTrack struct {
 }
 
 type aiState struct {
-	Tijd            string            `json:"tijd"`
-	Feest           string            `json:"feest"`
-	Opdracht        string            `json:"opdracht_organisator"`
-	Huidig          *aiTrack          `json:"nu"`
-	Wachtrij        []aiTrack         `json:"wachtrij"`
-	Recent          []aiTrack         `json:"recent_gespeeld"`
-	Gedraaid        int               `json:"aantal_gedraaid"`
-	LiveBPM         float64           `json:"live_bpm,omitempty"`
-	Extra           map[string]string `json:"extra,omitempty"`
-	AlleIDs         []string          `json:"-"`
-	AlleVids        []string          `json:"bekende_videoIds,omitempty"`
-	Totaal          int               `json:"nummers_in_lijst"`
-	Shuffle         bool              `json:"shuffle"`
-	Verzoeken       int               `json:"open_verzoeken,omitempty"`
-	Ongecontroleerd []aiTrack         `json:"ongecontroleerd,omitempty"` // namen die nog nagekeken moeten worden
+	Tijd            string                 `json:"tijd"`
+	Feest           string                 `json:"feest"`
+	Opdracht        string                 `json:"opdracht_organisator"`
+	Huidig          *aiTrack               `json:"nu"`
+	Wachtrij        []aiTrack              `json:"wachtrij"`
+	Recent          []aiTrack              `json:"recent_gespeeld"`
+	Gedraaid        int                    `json:"aantal_gedraaid"`
+	LiveBPM         float64                `json:"live_bpm,omitempty"`
+	Extra           map[string]string      `json:"extra,omitempty"`
+	AlleIDs         []string               `json:"-"`
+	AlleVids        []string               `json:"bekende_videoIds,omitempty"`
+	Totaal          int                    `json:"nummers_in_lijst"`
+	Shuffle         bool                   `json:"shuffle"`
+	Verzoeken       int                    `json:"open_verzoeken,omitempty"`
+	Ongecontroleerd []aiTrack              `json:"ongecontroleerd,omitempty"` // namen die nog nagekeken moeten worden
+	Avond           map[string]interface{} `json:"avond,omitempty"`           // opbouw van de avond (fase, tijden, afsluiter)
+	Stemming        map[string]interface{} `json:"stemming,omitempty"`        // reacties/skips per nummer
 }
 
 var (
@@ -212,6 +214,13 @@ Werkwijze voor elke ronde:
 2. Zorg dat de komende nummers lekker op elkaar aansluiten (sfeer, tempo, het moment van de avond) en passen bij de opdracht van de organisator.
 3. Schrijf voor de eerstvolgende 1 à 2 nummers zonder aankondiging een aankondiging met kondig_aan: maximaal 2 korte zinnen, Nederlands, spreektaal, enthousiast maar niet overdreven, geen emoji of hashtags. Zet titels en artiestennamen tussen « en » (zonder spaties erbinnen). Varieer: niet steeds hetzelfde openingswoord.
 %s
+Als bekijk_feest een 'avond' geeft, volg dan de fase:
+- opwarmen: bekende, gezellige nummers met middelhoge energie, nog niet te hard;
+- opbouw naar de piek: tempo en energie stap voor stap omhoog;
+- piek: de grootste dansers en meezingers;
+- afbouw: nog feestelijk maar iets rustiger, veel meezingers;
+- afsluiter: zorg dat het afsluitnummer (avond.afsluiter) als laatste klinkt rond de eindtijd. Zet het als het nog niet gespeeld is tijdig vooraan (als volledige DJ: zoek en voeg het toe als het niet in de lijst staat) en kondig het aan als het laatste nummer van de avond. Speel het afsluitnummer niet eerder.
+Als bekijk_feest 'stemming' geeft: nummers die weggestemd of vroeg overgeslagen zijn, wijzen op wat níet werkt (minder van die stijl/dat tempo); veel reacties op wat wél werkt. Noem deze cijfers niet in je aankondigingen.
 Vaste regels:
 - Verzoeknummers van gasten (verzoek_van gevuld) nooit verwijderen of naar achteren schuiven; noem de naam van de gast in de aankondiging.
 - Het huidige nummer niet aanraken. Geen nummers die al gespeeld zijn of al in de lijst staan.
