@@ -2666,22 +2666,41 @@ document.addEventListener('keydown',function(e){
   else if(e.key.toLowerCase()==='f')document.getElementById('btnFull').click();
 });
 
-function reloadTracks(){
+function reloadTracks(quiet){
   fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
-    var curId=TRACKS[idx]?TRACKS[idx].id:null;
+    var curId=TRACKS[idx]?TRACKS[idx].id:null, cur=TRACKS[idx];
     TRACKS=d;
     var ni=-1;for(var k=0;k<TRACKS.length;k++)if(String(TRACKS[k].id)===String(curId)){ni=k;break;}
+    if(ni<0&&quiet&&cur){TRACKS.push(cur);ni=TRACKS.length-1;}   // beamer: huidig nummer nooit kwijtraken
     idx=ni>-1?ni:Math.max(0,Math.min(idx,TRACKS.length-1));
     order=TRACKS.map(function(_,i){return i});
     if(shuffle){shuffle=false;document.getElementById('shuffle').style.color='';}
-    buildList();toast('Playlist bijgewerkt via bediening');
-  });
+    buildList();if(!quiet)toast('Playlist bijgewerkt via bediening');
+  }).catch(function(){});
+}
+// genoeg gegevens om een nummer af te spelen dat de beamer (nog) niet in zijn lijst heeft
+function trackBrief(t){
+  if(!t||t.id==null)return null;
+  var o={id:t.id,title:t.title||'',artist:t.artist||''};
+  if(t.type)o.type=t.type; if(t.videoId)o.videoId=t.videoId; if(t.src)o.src=t.src; if(t.spotifyId)o.spotifyId=t.spotifyId;
+  if(t.reqBy)o.reqBy=t.reqBy;
+  return o;
+}
+// beamer: onbekend nummer? meteen afspelen met de meegestuurde gegevens en stil de playlist bijwerken
+var dispReloadAt=0;
+function displayAdopt(id,tr){
+  var i=-1;for(var k=0;k<TRACKS.length;k++)if(String(TRACKS[k].id)===String(id)){i=k;break;}
+  if(i>=0)return i;
+  var added=false;
+  if(tr&&String(tr.id)===String(id)&&(tr.videoId||tr.src||tr.spotifyId)){TRACKS.push(tr);order.push(TRACKS.length-1);i=TRACKS.length-1;added=true;}
+  if(Date.now()-dispReloadAt>5000){dispReloadAt=Date.now();setTimeout(function(){reloadTracks(true);},added?1500:0);}
+  return i;
 }
 function sendState(){
   if(IS_DISPLAY)return;
   var t=TRACKS[idx]||{};
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'state',id:t.id,title:t.title||'',artist:t.artist||''})}).catch(function(){});
+    body:JSON.stringify({type:'state',id:t.id,title:t.title||'',artist:t.artist||'',tr:trackBrief(t)})}).catch(function(){});
 }
 /* ---------- fade in/uit ---------- */
 var fadeInStart=0;
@@ -2838,7 +2857,7 @@ setInterval(function(){
   }
   if(pos===null)return;
   fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'pos',id:t.id,t:Math.round(pos*1000)/1000,mt:serverNow(),paused:paused,buf:buffering})}).catch(function(){});
+    body:JSON.stringify({type:'pos',id:t.id,t:Math.round(pos*1000)/1000,mt:serverNow(),paused:paused,buf:buffering,tr:trackBrief(t)})}).catch(function(){});
 },500);
 // ---- Hoofdspeler-bewaker: de muziek loopt ALTIJD door ----
 // De master pauzeert nooit om de beamer te laten bijtrekken (dat gebeurt op de
@@ -3541,7 +3560,7 @@ function startBus(){
       if(m.type==='pos'&&IS_DISPLAY){
         var pt=TRACKS[idx];
         if(!pt||String(pt.id)!==String(m.id)){
-          var pi=-1;for(var pk=0;pk<TRACKS.length;pk++)if(String(TRACKS[pk].id)===String(m.id)){pi=pk;break;}
+          var pi=displayAdopt(m.id,m.tr);
           if(pi>-1){idx=pi;playCurrent();}
           return;
         }
@@ -3567,7 +3586,7 @@ function startBus(){
         return;
       }
       if(m.type==='state'&&IS_DISPLAY){
-        var di=-1;for(var k=0;k<TRACKS.length;k++)if(String(TRACKS[k].id)===String(m.id)){di=k;break;}
+        var di=displayAdopt(m.id,m.tr);
         if(di>-1&&di!==idx){idx=di;playCurrent();}
         else if(di>-1&&!ready){idx=di;}
         return;
