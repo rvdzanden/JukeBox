@@ -219,10 +219,6 @@ body.lyron #stagetitle{opacity:0!important}
 #dashreq .no{background:#2a2e3f;color:var(--dim)}
 #dashreq .blk{background:transparent;color:var(--dim);padding:8px}
 /* start overlay */
-#ov{position:fixed;inset:0;background:rgba(4,5,9,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:60;text-align:center;padding:22px}
-#ov h2{font-size:34px;margin:0 0 8px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-#ov p{color:var(--dim);max-width:480px;line-height:1.55}
-#startbtn{margin-top:20px;font-size:19px;padding:15px 34px;border-radius:15px;background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:800}
 #toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:rgba(10,12,18,.95);border:1px solid #2a2e3f;color:var(--text);padding:10px 16px;border-radius:12px;z-index:50;opacity:0;transition:opacity .3s;font-size:14px}
 #toast.show{opacity:1}
 /* instellingen: volledig scherm met tabbladen */
@@ -441,7 +437,7 @@ body.lyron #stagetitle{opacity:0!important}
           </div>
           <div class="ctrl" style="margin-top:14px">
             <button id="dPrev">⏮</button>
-            <button class="main" id="dPlay">⏸</button>
+            <button class="main" id="dPlay">▶</button>
             <button id="dNext">⏭</button>
             <button id="dShuf">🔀</button>
             <button id="dConf">🎉</button>
@@ -459,7 +455,7 @@ body.lyron #stagetitle{opacity:0!important}
       <div id="nowart">♪</div>
       <div id="nowmeta"><div id="nowtitle">—</div><div id="nowsub"></div></div>
       <button class="btn" id="prev">⏮</button>
-      <button class="btn" id="playpause">⏸</button>
+      <button class="btn" id="playpause">▶</button>
       <button class="btn" id="next">⏭</button>
       <button class="btn" id="shuffle">🔀</button>
       <button id="btnConf" title="Confetti afvuren">🎉</button>
@@ -851,15 +847,11 @@ body.lyron #stagetitle{opacity:0!important}
   </div>
 </div>
 
-<div id="ov">
-  <h2 id="ovtitle">🎉 Party JukeBox! 🎉</h2>
-  <p>Video links, playlist rechts (inklapbaar, toets P). Via ⚙ stel je alles in: beeld, visuals, de DJ, gasten en licht. Klik start en alles loopt vanzelf door.</p>
-  <button id="startbtn">▶  Start het feest</button>
-</div>
 
 <script>
 var IS_DISPLAY=(/[?&]display=1/.test(location.search))||location.pathname.indexOf('display')>-1;
 var TRACKS=[], idx=0, player=null, ready=false, skipTimer=null, order=[], shuffle=false, bannerT=null;
+var partyStarted=false;   // pas true na de eerste ▶ (op de pc of via de telefoon); tot dan speelt er niets vanzelf
 var userPaused=false;   // alleen true als de gebruiker zélf pauzeert; de bewaker laat de master anders nooit stilvallen
 var played={}, curStarted=false;
 function loadPlayed(){try{JSON.parse(localStorage.getItem('lola_played')||'[]').forEach(function(id){played[id]=true;});}catch(e){}}
@@ -2476,6 +2468,7 @@ function loadVid(id){
   player.loadVideoById(id);
 }
 function playCurrent(){
+  if(!IS_DISPLAY)partyStarted=true;
   clearTimeout(skipTimer); setNow(); refresh(); showBanner(); hueSongFlash(); catPickGif(); sendState();
   skipVoters={};skipVoteTrack=(TRACKS[idx]||{}).id;
   if(!IS_DISPLAY&&TRACKS[idx]&&TRACKS[idx].reqBy)setTimeout(function(){showShoutout(TRACKS[idx].reqBy,TRACKS[idx].title);},400);
@@ -2499,7 +2492,7 @@ function playCurrent(){
       if(!anaOk(t.src))measureLoudness(t.src).then(function(){if(TRACKS[idx]===t)applyMp3Gain(t.src,true);});
     } else if(!anaOk(t.src)){anaRefresh(t.src,0);}
     audioEl.src=encodeURI(t.src);
-    audioEl.play().catch(function(){});
+    audioEl.play().catch(function(e){if(e&&e.name==='NotAllowedError')toast('🔇 Klik één keer op het scherm van de pc om geluid toe te staan');});
     return;
   }
   if(type==='spotify'){
@@ -2539,9 +2532,13 @@ function onState(e){
     if(CFG.fade){fadeInStart=Date.now();setVol('yt',0);}else{setVol('yt',1);}}
   if(e.data===YT.PlayerState.ENDED){if(IS_DISPLAY)return;var n=Date.now();if(n-lastEnd<1200)return;lastEnd=n;markPlayed(idx);next();}
 }
-function onError(){clearTimeout(skipTimer);skipTimer=setTimeout(next,1800);}
+function onError(){if(!IS_DISPLAY&&!partyStarted)return;clearTimeout(skipTimer);skipTimer=setTimeout(next,1800);}
 
 function togglePlay(){
+  if(!IS_DISPLAY&&!partyStarted){   // eerste ▶: het feest begint
+    if(!TRACKS.length)return;
+    playCurrent();document.getElementById('playpause').textContent='⏸';return;
+  }
   var t=TRACKS[idx]||{};var type=t.type||'yt';
   if(type==='mp3'&&audioEl){
     if(audioEl.paused){userPaused=false;audioEl.play();document.getElementById('playpause').textContent='⏸';}
@@ -2616,7 +2613,7 @@ function removeTrack(i){
   else if(i<idx)idx--;
   order=shuffle?order.filter(function(x){return x!==i}).map(function(x){return x>i?x-1:x}):TRACKS.map(function(_,k){return k});
   saveTracks();buildList();
-  if(wasCurrent&&TRACKS.length){playCurrent();}
+  if(wasCurrent&&TRACKS.length){if(partyStarted)playCurrent();else setNow();}
 }
 function toggleList(){
   var s=document.getElementById('side');
@@ -2627,9 +2624,11 @@ function toggleList(){
 document.getElementById('handle').onclick=toggleList;
 try{if(localStorage.getItem('lola_side')==='1'){document.getElementById('side').classList.add('collapsed');document.getElementById('handle').textContent='◀';}}catch(e){}
 
-document.getElementById('startbtn').onclick=function(){document.getElementById('ov').style.display='none';playCurrent();};
+// eerste klik/toets op de pc: geluid (jingles, synctest) alvast ontgrendelen
+['pointerdown','keydown'].forEach(function(ev){document.addEventListener(ev,function un(){
+  try{if(!jingleCtx)jingleCtx=new (window.AudioContext||window.webkitAudioContext)();if(jingleCtx.state==='suspended')jingleCtx.resume();}catch(e){}
+  document.removeEventListener(ev,un,true);},true);});
 if(IS_DISPLAY){
-  document.getElementById('ov').style.display='none';
   document.getElementById('side').classList.add('collapsed');
   var nt=document.createElement('div');
   nt.style.cssText='position:absolute;bottom:10px;left:14px;z-index:26;color:rgba(255,255,255,.4);font-size:11px';
@@ -2916,6 +2915,7 @@ setInterval(function(){
 var wdLastPos=-1, wdStall=0;
 setInterval(function(){
   if(IS_DISPLAY)return;
+  if(!partyStarted)return;                    // nog niet op ▶ gedrukt -> niets vanzelf starten
   if(userPaused)return;                       // gebruiker heeft zelf gepauzeerd -> met rust laten
   var t=TRACKS[idx]; if(!t)return;
   var type=t.type||'yt';
@@ -3781,6 +3781,16 @@ if(!IS_DISPLAY){
   if(g('dPrev'))g('dPrev').onclick=prev;
   if(g('dNext'))g('dNext').onclick=next;
   if(g('dPlay'))g('dPlay').onclick=togglePlay;
+  // ▶/⏸ altijd volgens wat er echt gebeurt (ook na bediening via de telefoon)
+  setInterval(function(){
+    var t=TRACKS[idx]||{},ty=t.type||'yt',on=false;
+    if(partyStarted&&!userPaused){
+      if(ty==='mp3')on=!!audioEl&&!audioEl.paused;
+      else if(ty==='spotify')on=true;
+      else{try{var st=player.getPlayerState();on=st===1||st===3;}catch(e){}}
+    }
+    var ic=on?'⏸':'▶';['dPlay','playpause'].forEach(function(id){var b=g(id);if(b&&b.textContent!==ic)b.textContent=ic;});
+  },500);
   if(g('dShuf'))g('dShuf').onclick=doShuffle;
   if(g('dConf'))g('dConf').onclick=function(){fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'cmd',action:'confetti'})}).catch(function(){});toast('🎉 Confetti!');};
   if(g('dOpen'))g('dOpen').onclick=function(){window.open('display','_blank');};
