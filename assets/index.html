@@ -74,7 +74,7 @@
 #handle:hover{border-color:var(--accent)}
 /* stage voor mp3/spotify */
 #stage{position:absolute;inset:0;display:none;overflow:hidden;background:#000}
-#lyrics{position:absolute;left:4%;right:4%;bottom:9%;z-index:25;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s ease}
+#lyrics{position:absolute;left:4%;right:4%;bottom:9%;z-index:33;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s ease}
 #lyrics.on{opacity:1}
 /* muziekquiz */
 #quizbox{position:absolute;z-index:29;pointer-events:none;opacity:0;transform:translateY(20px);transition:opacity .45s ease,transform .45s ease;
@@ -104,10 +104,11 @@
 #quizbox .qf .qr img,#quizbox .qf .qr canvas{width:72px!important;height:72px!important}
 #quizbox .top{margin-top:10px;font-size:.85em;font-weight:800;color:#ffd84a}
 body.quizblind #stagetitle,body.quizblind #banner,body.quizblind #lyrics{opacity:0!important;visibility:hidden}
+body.quizonder #lyrics{opacity:0!important}
 #stagetitle{transition:opacity .6s ease}
 body.lyron #stagetitle{opacity:0!important}
 #lyrics .cur{display:inline-block;font-weight:900;line-height:1.15;letter-spacing:.5px;padding:.12em .45em;border-radius:.35em;
-  background:rgba(0,0,0,.42);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  background:rgba(0,0,0,.58);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #lyrics .cur span{background:linear-gradient(90deg,#ffd84a var(--p,0%),#fff var(--p,0%));-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 3px 10px rgba(0,0,0,.85))}
 #lyrics .nxt{margin-top:.45em;font-weight:700;color:rgba(255,255,255,.62);text-shadow:0 2px 10px rgba(0,0,0,.9)}
@@ -4150,6 +4151,7 @@ function quizRender(){
   var curId=String((TRACKS[idx]||{}).id);
   var blind=(QUIZ.cur&&(QUIZ.cur.soort==='artiest'||QUIZ.cur.soort==='titel')&&curId===String(QUIZ.cur.trackId))||(QUIZ.pre&&QUIZ.pre.trackId===curId&&Date.now()<QUIZ.pre.until);
   document.body.classList.toggle('quizblind',!!blind);
+  document.body.classList.toggle('quizonder',!!(QUIZ.cur||QUIZ.reveal||QUIZ.stand)&&(CFG.quizPos||'onder')==='onder');
   if(!QUIZ.cur&&!QUIZ.reveal&&!QUIZ.stand)return;
   var h='';
   if(QUIZ.stand){
