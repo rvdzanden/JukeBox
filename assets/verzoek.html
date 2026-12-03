@@ -42,7 +42,35 @@ h2{font-size:20px;margin:0 0 4px}
 #skipbtn{width:100%;margin-top:10px;background:#2a1c22;border:1px solid var(--accent);color:var(--accent);border-radius:14px;padding:13px;font-size:15px;font-weight:800;cursor:pointer}
 #selfie{display:none}
 #selfiebtn{width:100%;margin-top:8px;background:var(--panel);border:1px solid #2a2e3f;color:var(--text);border-radius:14px;padding:13px;font-size:15px;font-weight:700;cursor:pointer}
+/* muziekquiz */
+#quiz{position:fixed;inset:0;z-index:50;background:#0c0d12;display:none;overflow:auto}
+body.qzon #wrap{visibility:hidden}
+#quiz.on{display:block}
+#quiz .in{max-width:480px;margin:0 auto;padding:22px 18px 30px}
+#quiz .qh{display:flex;align-items:center;font-weight:900;letter-spacing:2px;color:#ffd84a;font-size:14px}
+#quiz .qh button{margin-left:auto;background:none;border:0;color:var(--dim);font-size:24px;cursor:pointer}
+#quiz .qv{font-size:22px;font-weight:900;line-height:1.25;margin:14px 0 6px}
+#quiz .qt{height:8px;border-radius:4px;background:#22252f;overflow:hidden;margin:12px 0 16px}
+#quiz .qt div{height:100%;background:linear-gradient(90deg,#ffd84a,var(--accent));transform-origin:left}
+#quiz .opt{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 10px;padding:16px 14px;border:0;border-radius:16px;color:#fff;font-size:17px;font-weight:800;text-align:left;cursor:pointer;min-height:64px}
+#quiz .opt b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:rgba(0,0,0,.25);font-size:17px}
+#quiz .opt:disabled{cursor:default}
+#quiz .opt.dim{opacity:.35}
+#quiz .opt.mine{box-shadow:0 0 0 3px #fff inset}
+#quiz .opt.goed{box-shadow:0 0 0 4px #3be08f inset;opacity:1}
+#quiz #qzmsg{font-size:17px;font-weight:800;text-align:center;margin-top:10px;min-height:24px}
+#quiz #qzme{text-align:center;color:var(--dim);font-size:14px;margin-top:6px}
+#quiz #qznaam{width:100%;padding:12px;border-radius:12px;border:1px solid #2a2e3f;background:var(--panel);color:var(--text);font-size:15px;margin-bottom:12px}
 </style></head><body>
+<div id="quiz"><div class="in">
+  <div class="qh">🎯 MUZIEKQUIZ<button id="qzclose" aria-label="Sluiten">✕</button></div>
+  <div class="qv" id="qzv"></div>
+  <div class="qt"><div id="qzt"></div></div>
+  <input id="qznaam" placeholder="Je naam voor de quizstand" maxlength="24">
+  <div id="qzo"></div>
+  <div id="qzmsg"></div>
+  <div id="qzme"></div>
+</div></div>
 <div id="wrap">
   <div class="emoji">🎤🎶</div>
   <h1>Verzoeknummer</h1>
@@ -227,9 +255,70 @@ document.getElementById('selfie').addEventListener('change',function(){
   rd.readAsDataURL(f);
   this.value='';
 });
+/* ---------- muziekquiz ---------- */
+var QZ={cur:null,mine:-1,done:{},hideAt:0}, QZCOL=['#e5334b','#2f7cf6','#d39e00','#22a559'];
+function qzEl(id){return document.getElementById(id);}
+function qzName(){var n=(qzEl('qznaam').value||qzEl('naam').value||'').trim();return n.slice(0,24);}
+(function(){var q=qzEl('qznaam');try{q.value=localStorage.getItem('lola_qnaam')||localStorage.getItem('lola_naam')||'';}catch(e){}
+  q.addEventListener('input',function(){try{localStorage.setItem('lola_qnaam',q.value);}catch(e){}});})();
+qzEl('qzclose').onclick=function(){qzEl('quiz').classList.remove('on');document.body.classList.remove('qzon');};
+function qzShow(m){
+  QZ.cur={qid:m.qid,end:Date.now()+(m.rest||0),duur:m.duur||30000,opties:m.opties||[]};
+  QZ.mine=QZ.done[m.qid]!=null?QZ.done[m.qid]:-1;QZ.hideAt=0;
+  qzEl('qzv').textContent=String(m.vraag||'').replace(/«/g,'“').replace(/»/g,'”');
+  qzEl('qzmsg').textContent=QZ.mine>=0?'✔ Antwoord doorgegeven, even wachten op de uitslag…':'';qzEl('qzme').textContent='';
+  qzEl('qznaam').style.display=qzName()?'none':'block';
+  var o=qzEl('qzo');o.innerHTML='';
+  QZ.cur.opties.forEach(function(t,i){
+    var b=document.createElement('button');b.className='opt'+(QZ.mine>=0?(QZ.mine===i?' mine':' dim'):'');b.style.background=QZCOL[i];
+    b.innerHTML='<b>'+'ABCD'[i]+'</b><span></span>';b.querySelector('span').textContent=t;b.disabled=QZ.mine>=0;
+    b.onclick=function(){qzAnswer(i);};o.appendChild(b);
+  });
+  qzEl('quiz').classList.add('on');document.body.classList.add('qzon');
+  qzEl('qzt').parentNode.style.visibility='visible';
+}
+function qzAnswer(i){
+  if(!QZ.cur||QZ.mine>=0)return;
+  var qid=QZ.cur.qid;QZ.mine=i;QZ.done[qid]=i;
+  [].forEach.call(qzEl('qzo').children,function(b,k){b.disabled=true;b.className='opt'+(k===i?' mine':' dim');});
+  qzEl('qznaam').style.display='none';
+  qzEl('qzmsg').textContent='✔ Antwoord '+'ABCD'[i]+' doorgegeven, even wachten op de uitslag…';
+  fetch('quiz/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({qid:qid,cid:CID,naam:qzName(),optie:i})})
+    .then(function(r){return r.json();}).then(function(j){if(j&&!j.ok)qzEl('qzmsg').textContent=j.reden==='te laat'?'⏰ Net te laat!':(j.reden==='al geantwoord'?'Je had al geantwoord.':'Antwoord niet aangekomen.');})
+    .catch(function(){qzEl('qzmsg').textContent='Antwoord niet aangekomen 😕';});
+}
+function qzReveal(m){
+  var mine=QZ.done[m.qid];
+  if(!qzEl('quiz').classList.contains('on')&&mine==null)return;   // niet meegespeeld en scherm dicht: niet storen
+  QZ.cur=null;QZ.hideAt=Date.now()+12000;qzEl('qzt').parentNode.style.visibility='hidden';
+  qzEl('qzv').textContent=String(m.vraag||'').replace(/«/g,'“').replace(/»/g,'”');
+  var o=qzEl('qzo');o.innerHTML='';
+  (m.opties||[]).forEach(function(t,i){var b=document.createElement('button');b.disabled=true;
+    b.className='opt'+(i===m.goed?' goed':' dim')+(mine===i?' mine':'');b.style.background=QZCOL[i];
+    b.innerHTML='<b>'+'ABCD'[i]+'</b><span></span>';b.querySelector('span').textContent=t;o.appendChild(b);});
+  qzEl('qznaam').style.display='none';
+  qzEl('qzmsg').textContent=mine==null?'Het goede antwoord was '+'ABCD'[m.goed]+'.':(mine===m.goed?'🎉 Goed!':'Helaas, het was '+'ABCD'[m.goed]+'.');
+  fetch('quiz/me?cid='+encodeURIComponent(CID)).then(function(r){return r.json();}).then(function(j){
+    if(!j||!j.gespeeld)return;
+    var l=j.laatste&&j.laatste.qid===m.qid?j.laatste:null;
+    qzEl('qzme').textContent=(l&&l.punten?'+'+l.punten+' punten · ':'')+'totaal '+j.punten+' punten · plek '+j.rang+' van '+j.spelers;
+  }).catch(function(){});
+}
+setInterval(function(){
+  if(QZ.cur){var r=Math.max(0,(QZ.cur.end-Date.now())/QZ.cur.duur);qzEl('qzt').style.transform='scaleX('+r.toFixed(3)+')';
+    if(r<=0&&QZ.mine<0){[].forEach.call(qzEl('qzo').children,function(b){b.disabled=true;});qzEl('qzmsg').textContent='⏰ Tijd is om!';}}
+  else if(QZ.hideAt&&Date.now()>QZ.hideAt){QZ.hideAt=0;qzEl('quiz').classList.remove('on');document.body.classList.remove('qzon');}
+},100);
+fetch('quiz/state').then(function(r){return r.json();}).then(function(j){if(j&&j.actief)qzShow(j.actief);}).catch(function(){});
 var es=new EventSource('events');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
+  if(m.type==='quiz'){
+    if(m.action==='start')qzShow(m);
+    else if(m.action==='reveal')qzReveal(m);
+    else if(m.action==='stop'){QZ.cur=null;qzEl('quiz').classList.remove('on');document.body.classList.remove('qzon');}
+    return;
+  }
   if(m.type==='cfgstate'&&m.cfg){applyGuestCfg(m.cfg);return;}
   if(m.type==='reqboard'){renderBoard(m.board);return;}
   if(m.type==='state'){curPlayId=m.id;syncSkipBtn();return;}

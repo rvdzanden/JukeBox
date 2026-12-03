@@ -27,6 +27,13 @@ type aiWeetje struct {
 	Bron  string `json:"bron"`
 }
 
+type aiQuiz struct {
+	Vraag  string   `json:"vraag"`
+	Opties []string `json:"opties"`
+	Goed   int      `json:"goed"`
+	Bron   string   `json:"bron"`
+}
+
 type aiNaam struct {
 	Artiest       string     `json:"artiest"`
 	Titel         string     `json:"titel"`
@@ -34,6 +41,7 @@ type aiNaam struct {
 	SpreekTitel   string     `json:"spreek_titel,omitempty"`
 	Jaar          string     `json:"jaar,omitempty"`
 	Weetjes       []aiWeetje `json:"weetjes,omitempty"`
+	Quiz          []aiQuiz   `json:"quiz,omitempty"`
 	Gecontroleerd string     `json:"gecontroleerd"`
 }
 
@@ -514,6 +522,79 @@ func aiCallNameTool(name string, a map[string]interface{}) (string, bool) {
 		aiMu.Unlock()
 		aiLogAction("weetje", t.Titel+": "+txt+" ("+bron+")")
 		return "Weetje opgeslagen; de DJ vertelt het bij de aan- of afkondiging van dit nummer.", false
+
+	case "quizvraag":
+		aiMu.Lock()
+		src, ok := aiLooked[id]
+		aiMu.Unlock()
+		if !ok {
+			return "Zoek dit nummer eerst op met zoek_info (deze ronde); de vraag moet uit die bron komen.", true
+		}
+		vraag := strings.TrimSpace(argStr(a, "vraag"))
+		var opties []string
+		if raw, ok := a["opties"].([]interface{}); ok {
+			for _, o := range raw {
+				if s, ok := o.(string); ok && strings.TrimSpace(s) != "" {
+					opties = append(opties, strings.TrimSpace(s))
+				}
+			}
+		}
+		goed := -1
+		switch g := a["goed"].(type) {
+		case float64:
+			goed = int(g)
+		case string:
+			fmt.Sscan(g, &goed)
+		}
+		if vraag == "" || len([]rune(vraag)) > 120 {
+			return "Geef een korte vraag (max ±20 woorden).", true
+		}
+		if len(opties) != 4 {
+			return "Geef precies 4 antwoordmogelijkheden.", true
+		}
+		seen := map[string]bool{}
+		for _, o := range opties {
+			if len([]rune(o)) > 50 {
+				return "Antwoorden moeten kort zijn (max ±6 woorden).", true
+			}
+			if seen[strings.ToLower(o)] {
+				return "De 4 antwoorden moeten verschillend zijn.", true
+			}
+			seen[strings.ToLower(o)] = true
+		}
+		if goed < 0 || goed > 3 {
+			return "goed moet 0, 1, 2 of 3 zijn (index van het juiste antwoord).", true
+		}
+		if good, n := factNumbersOK(vraag+" "+opties[goed], src); !good {
+			return "Het getal " + n + " (in de vraag of het goede antwoord) staat niet in de bron. Gebruik alleen feiten uit de bron.", true
+		}
+		namenMu.Lock()
+		e := namen[key]
+		if e == nil {
+			e = &aiNaam{Artiest: t.Artiest, Titel: t.Titel}
+			namen[key] = e
+		}
+		for _, q := range e.Quiz {
+			if strings.EqualFold(q.Vraag, vraag) {
+				namenMu.Unlock()
+				return "Deze vraag staat er al.", false
+			}
+		}
+		if len(e.Quiz) >= 3 {
+			e.Quiz = e.Quiz[1:]
+		}
+		e.Quiz = append(e.Quiz, aiQuiz{Vraag: vraag, Opties: opties, Goed: goed, Bron: argStr(a, "bron")})
+		saveNamenLocked()
+		cp := *e
+		namenMu.Unlock()
+		aiBroadcast(mustJSON(map[string]interface{}{"type": "aidj", "action": "names", "key": key, "naam": cp}))
+		aiMu.Lock()
+		if tr := findAnyTrack(id); tr != nil {
+			tr.Quizvragen = len(cp.Quiz)
+		}
+		aiMu.Unlock()
+		aiLogAction("quiz", t.Titel+": "+vraag+" → "+opties[goed])
+		return "Quizvraag opgeslagen.", false
 	}
 	return "onbekende tool", true
 }

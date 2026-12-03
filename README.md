@@ -46,6 +46,7 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🔊 Systeem-audio (app) | De .exe luistert zélf naar het Windows-systeemgeluid (WASAPI-loopback) en laat álle visuals op de échte muziek meelopen — ook YouTube en Spotify — **zonder** tab/scherm te delen en zonder toestemmingsvenster |
 | 🥁 Beat-synchronisatie | Echte beat-tracker in de app (kick/snare-detectie, tempo + fase, voorspelt de volgende tel) voor YouTube/Spotify via systeem-audio; mp3's krijgen vooraf een exact beat-raster. Kat, scrolltekst, Milkdrop, plugins en Hue bewegen op dezelfde tel, ook op de beamer; instelbare correctie voor beamer- en lampvertraging |
 | 📽️ Beamer-sync | De beamer volgt de muziek op ±20 ms: precieze afspeelpositie (ook bij YouTube), servertijd, korte snelheidscorrecties en zelf-lerende sprongen; instelbare beamervertraging met synctest (pc tikt, beamer flitst) |
+| 🎯 Muziekquiz | Meerkeuzevragen op de beamer (onder/links/rechts), gasten spelen mee op de verzoekpagina; wie zingt dit / hoe heet dit (namen even verborgen), uit welk jaar, en vragen van Claude uit Wikipedia; punten voor goed + snelheid, stand op de beamer |
 | 🎛️ BPM-meter | Op het admin-dashboard: live niveaubalk, beat-flits, gedetecteerde BPM én de actieve audio-bron — zo zie je meteen of het geluid echt binnenkomt |
 | ⏱️ Voortgang | Voortgangsbalk met verstreken/resterende tijd en totale duur op het dashboard |
 | 🎚️ Volume gelijktrekken | Eigen mp3's worden gemeten (LUFS, omroepnorm) en even hard gezet als YouTube |

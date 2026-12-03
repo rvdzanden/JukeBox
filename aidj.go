@@ -35,20 +35,21 @@ import (
 // ---------- momentopname van het feest (van de speler) ----------
 
 type aiTrack struct {
-	ID        string  `json:"id"`
-	Artiest   string  `json:"artiest"`
-	Titel     string  `json:"titel"`
-	Bron      string  `json:"bron"` // youtube | mp3 | spotify
-	VideoID   string  `json:"videoId,omitempty"`
-	Src       string  `json:"src,omitempty"`
-	Verzoek   string  `json:"verzoek_van,omitempty"`
-	BPM       float64 `json:"bpm,omitempty"`
-	Gespeeld  bool    `json:"al_gespeeld,omitempty"`
-	HeeftAK   bool    `json:"heeft_aankondiging,omitempty"`
-	RuweTitel string  `json:"ruwe_titel,omitempty"` // zoals op YouTube/in de bestandsnaam
-	Kanaal    string  `json:"kanaal,omitempty"`
-	NaamOK    bool    `json:"naam_gecontroleerd,omitempty"`
-	Weetjes   int     `json:"weetjes,omitempty"`
+	ID         string  `json:"id"`
+	Artiest    string  `json:"artiest"`
+	Titel      string  `json:"titel"`
+	Bron       string  `json:"bron"` // youtube | mp3 | spotify
+	VideoID    string  `json:"videoId,omitempty"`
+	Src        string  `json:"src,omitempty"`
+	Verzoek    string  `json:"verzoek_van,omitempty"`
+	BPM        float64 `json:"bpm,omitempty"`
+	Gespeeld   bool    `json:"al_gespeeld,omitempty"`
+	HeeftAK    bool    `json:"heeft_aankondiging,omitempty"`
+	RuweTitel  string  `json:"ruwe_titel,omitempty"` // zoals op YouTube/in de bestandsnaam
+	Kanaal     string  `json:"kanaal,omitempty"`
+	NaamOK     bool    `json:"naam_gecontroleerd,omitempty"`
+	Weetjes    int     `json:"weetjes,omitempty"`
+	Quizvragen int     `json:"quizvragen,omitempty"`
 }
 
 type aiState struct {
@@ -81,6 +82,7 @@ var (
 	aiAdds    int    // toevoegingen in deze ronde
 	aiNames   bool   // namen nakijken
 	aiFacts   string // uit | soms | vaak
+	aiQuizOn  bool   // quizvragen laten maken
 	aiLast    = map[string]interface{}{}
 	aiLog     []map[string]interface{}
 	aiLogin   = map[string]interface{}{}
@@ -186,12 +188,16 @@ type aiRunReq struct {
 	Namen   bool   `json:"namen"`
 	Weetjes string `json:"weetjes"`
 	Taak    string `json:"taak"` // "" = gewone ronde, "namen" = alleen namen nakijken
+	Quiz    bool   `json:"quiz"`
 }
 
 func aiToolsFor(mode string) []string {
 	t := []string{"bekijk_feest", "kondig_aan"}
-	if aiNames || (aiFacts != "" && aiFacts != "uit") {
+	if aiNames || (aiFacts != "" && aiFacts != "uit") || aiQuizOn {
 		t = append(t, "zoek_info", "zet_namen")
+	}
+	if aiQuizOn {
+		t = append(t, "quizvraag")
 	}
 	if aiFacts == "soms" || aiFacts == "vaak" {
 		t = append(t, "weetje")
@@ -237,6 +243,13 @@ Namen nakijken (titels van YouTube en bestandsnamen zijn vaak rommelig):
 
 const aiSystemNamesOnly = `Je helpt de DJ-stem van een feest-jukebox. Je taak deze ronde is alleen namen nakijken. Roep eerst bekijk_feest aan. Werk zoveel mogelijk nummers af (maximaal 12). Sluit af met één korte zin (Nederlands) over wat je gedaan hebt.
 `
+
+const aiSystemQuiz = `
+Muziekquiz (gasten spelen mee op hun telefoon):
+- Maak met de tool quizvraag per ronde hooguit 2 meerkeuzevragen, voor nummers in de wachtrij waarvoor quizvragen nog 0 is en die je deze ronde met zoek_info hebt opgezocht.
+- De vraag gaat over het nummer en moet met de bron te beantwoorden zijn: bijv. "Hoe lang stond «Radar Love» op 1 in de Top 40?", "In welk land had dit nummer zijn grootste hit?", "Van welk album komt «So What»?". Vraag NIET naar de artiest, de titel of het jaar (die vragen maakt de jukebox zelf).
+- Precies 4 korte antwoorden; één is goed volgens de bron, de andere 3 zijn geloofwaardig maar volgens de bron fout. Geef bij goed de index (0-3) van het juiste antwoord. Getallen in cijfers.
+- Bron: "wikipedia" of "musicbrainz". Twijfel je, maak dan geen vraag.`
 
 const aiSystemFacts = `
 Weetjes (de DJ vertelt ze bij de aankondiging of de afkondiging van het nummer, nooit midden in het nummer):
@@ -300,7 +313,7 @@ func aiRun(req aiRunReq) {
 	rand.Read(tok)
 	aiMu.Lock()
 	aiToken, aiMode, aiAdds = hex.EncodeToString(tok), mode, 0
-	aiNames, aiFacts = req.Namen, req.Weetjes
+	aiNames, aiFacts, aiQuizOn = req.Namen, req.Weetjes, req.Quiz
 	if aiFacts != "soms" && aiFacts != "vaak" {
 		aiFacts = "uit"
 	}
@@ -340,8 +353,11 @@ func aiRun(req aiRunReq) {
 		facts = "Noem in aankondigingen GEEN jaartallen, hitlijsten of weetjes uit je eigen geheugen (die kloppen vaak niet). Weetjes gaan alleen via de tool weetje (zie hieronder)."
 	}
 	sys := fmt.Sprintf(aiSystem, facts)
-	if aiNames || aiFacts != "uit" {
+	if aiNames || aiFacts != "uit" || aiQuizOn {
 		sys += aiSystemNames
+	}
+	if aiQuizOn && mode != "namen" {
+		sys += aiSystemQuiz
 	}
 	if aiFacts != "uit" {
 		freq := "ongeveer 1 op de 3 nummers, alleen als er echt iets leuks te vertellen is"
@@ -485,6 +501,12 @@ func aiToolDefs() map[string]map[string]interface{} {
 				"jaar": str("jaar van uitgave (4 cijfers), alleen als de bron het zegt")}, "id", "artiest", "titel")},
 		"weetje": {"description": "Leg een kort weetje over een nummer vast (uit de bron van zoek_info, deze ronde opgezocht). De DJ vertelt het bij de aan- of afkondiging.",
 			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "tekst": str("één korte zin, max ±15 woorden, getallen in cijfers"), "bron": str("wikipedia of musicbrainz")}, "id", "tekst", "bron")},
+		"quizvraag": {"description": "Leg een meerkeuzevraag over een nummer vast voor de muziekquiz (uit de bron van zoek_info, deze ronde opgezocht).",
+			"inputSchema": map[string]interface{}{"type": "object", "properties": map[string]interface{}{
+				"id": str("id van het nummer"), "vraag": str("korte vraag, max ±20 woorden"),
+				"opties": map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "minItems": 4, "maxItems": 4, "description": "precies 4 korte antwoorden"},
+				"goed":   map[string]interface{}{"type": "integer", "minimum": 0, "maximum": 3, "description": "index van het juiste antwoord"},
+				"bron":   str("wikipedia of musicbrainz")}, "required": []string{"id", "vraag", "opties", "goed", "bron"}}},
 		"verplaats": {"description": "Verplaats een nummer in de wachtrij. positie 1 = direct na het huidige nummer.",
 			"inputSchema": obj(map[string]interface{}{"id": str("id van het nummer"), "positie": num("nieuwe plek in de wachtrij, 1 = als eerstvolgende")}, "id", "positie")},
 		"zoek_muziek": {"description": "Zoek nummers op YouTube en in de eigen mp3-map. Geeft kandidaten met videoId of mp3-pad.",
@@ -628,7 +650,7 @@ func aiCallTool(name string, a map[string]interface{}) (string, bool) {
 		return "Het jukebox-scherm is niet actief (geen recente gegevens). Probeer het later opnieuw.", true
 	}
 	switch name {
-	case "zoek_info", "zet_namen", "weetje":
+	case "zoek_info", "zet_namen", "weetje", "quizvraag":
 		return aiCallNameTool(name, a)
 	case "bekijk_feest":
 		b, _ := json.MarshalIndent(st, "", " ")

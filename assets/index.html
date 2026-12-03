@@ -76,6 +76,34 @@
 #stage{position:absolute;inset:0;display:none;overflow:hidden;background:#000}
 #lyrics{position:absolute;left:4%;right:4%;bottom:9%;z-index:25;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s ease}
 #lyrics.on{opacity:1}
+/* muziekquiz */
+#quizbox{position:absolute;z-index:29;pointer-events:none;opacity:0;transform:translateY(20px);transition:opacity .45s ease,transform .45s ease;
+  background:rgba(12,13,20,.86);border:2px solid rgba(255,255,255,.12);border-radius:22px;padding:18px 20px 16px;color:#fff;
+  box-shadow:0 18px 50px rgba(0,0,0,.6);backdrop-filter:blur(6px);font-size:calc(1.7vmin + 5px)}
+#quizbox.on{opacity:1;transform:none}
+#quizbox.pos-onder{left:50%;bottom:4%;width:min(1100px,86%);margin-left:max(-550px,-43%)}
+#quizbox.pos-links{left:2.5%;top:50%;width:min(480px,32%);transform:translateY(-46%)}
+#quizbox.pos-rechts{right:2.5%;top:50%;width:min(480px,32%);transform:translateY(-46%)}
+#quizbox.pos-links.on,#quizbox.pos-rechts.on{transform:translateY(-50%)}
+#quizbox .qh{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:2px;font-size:.78em;color:#ffd84a}
+#quizbox .qh .qn{margin-left:auto;color:rgba(255,255,255,.75);letter-spacing:0;font-weight:700}
+#quizbox .qv{font-size:1.35em;font-weight:900;line-height:1.2;margin:8px 0 12px}
+#quizbox .qo{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#quizbox.pos-links .qo,#quizbox.pos-rechts .qo{grid-template-columns:1fr}
+#quizbox .o{position:relative;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.08);overflow:hidden;font-weight:800;transition:opacity .4s,background .4s}
+#quizbox .o b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;border-radius:8px;color:#fff;font-size:.9em}
+#quizbox .o .bar{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.14);transition:width .8s ease}
+#quizbox .o span,#quizbox .o b,#quizbox .o i{position:relative}
+#quizbox .o i{margin-left:auto;font-style:normal;font-weight:700;color:rgba(255,255,255,.8)}
+#quizbox .o.fout{opacity:.38}
+#quizbox .o.goed{background:rgba(40,200,120,.35);box-shadow:inset 0 0 0 2px #3be08f}
+#quizbox .qt{height:7px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:12px;overflow:hidden}
+#quizbox .qt div{height:100%;width:100%;background:linear-gradient(90deg,#ffd84a,#ff2d78);transform-origin:left}
+#quizbox .qf{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:.8em;color:rgba(255,255,255,.8)}
+#quizbox .qf .qr{flex:none;background:#fff;border-radius:8px;padding:4px;line-height:0}
+#quizbox .qf .qr img,#quizbox .qf .qr canvas{width:72px!important;height:72px!important}
+#quizbox .top{margin-top:10px;font-size:.85em;font-weight:800;color:#ffd84a}
+body.quizblind #stagetitle,body.quizblind #banner,body.quizblind #lyrics{opacity:0!important;visibility:hidden}
 #stagetitle{transition:opacity .6s ease}
 body.lyron #stagetitle{opacity:0!important}
 #lyrics .cur{display:inline-block;font-weight:900;line-height:1.15;letter-spacing:.5px;padding:.12em .45em;border-radius:.35em;
@@ -142,7 +170,7 @@ body.lyron #stagetitle{opacity:0!important}
 #selfiepop.show{opacity:1;transform:translateY(0)}
 #selfiepop img{width:100%;border-radius:14px;border:3px solid #fff;box-shadow:0 14px 50px rgba(0,0,0,.6);display:block}
 #selfiepop .cap{position:absolute;left:8px;bottom:8px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:8px}
-#main.adminon #stage,#main.adminon #lyrics,#main.adminon #marquee,#main.adminon #banner,#main.adminon #qrbox,#main.adminon #gmsgcard,#main.adminon #cat,#main.adminon #fxcanvas,#main.adminon .fig,#main.adminon .reactfig,#main.adminon #selfiepop{display:none!important}
+#main.adminon #stage,#main.adminon #lyrics,#main.adminon #quizbox,#main.adminon #marquee,#main.adminon #banner,#main.adminon #qrbox,#main.adminon #gmsgcard,#main.adminon #cat,#main.adminon #fxcanvas,#main.adminon .fig,#main.adminon .reactfig,#main.adminon #selfiepop{display:none!important}
 /* Master met dashboard: de video is toch verborgen -> speler klein = laagste
    kwaliteit = bijna geen bandbreedte, zodat het GELUID nooit hoeft te bufferen.
    De beamer (/display) houdt volle kwaliteit en synct zichzelf. */
@@ -381,6 +409,7 @@ body.lyron #stagetitle{opacity:0!important}
     </svg></div>
     <div id="marquee"><div class="inner" id="marqtxt"></div></div>
     <div id="banner"><div class="t" id="bant"></div><div class="a" id="bana"></div></div>
+    <div id="quizbox" class="pos-onder"></div>
     <div id="top">
       <button class="iconbtn" id="btnCfg" title="Instellingen">⚙</button>
       <button class="iconbtn" id="btnFull" title="Volledig scherm (F)">⛶</button>
@@ -747,6 +776,17 @@ body.lyron #stagetitle{opacity:0!important}
     <section class="pane" data-pane="gasten">
       <h3>🎤 Gasten</h3><p class="pdesc">Wat gasten via hun telefoon mogen doen (verzoekpagina: zie Algemeen → Adressen).</p>
       <div class="grid">
+        <div class="set wide">
+          <div class="lbl"><b>🎯 Muziekquiz</b></div>
+          <div class="desc">Af en toe een meerkeuzevraag op de beamer; gasten spelen mee op dezelfde verzoekpagina (de vraag verschijnt daar vanzelf). Goed = 100 punten, snel = tot 50 extra. Soorten: <b>wie zingt dit?</b> en <b>hoe heet dit nummer?</b> (titel en tekst verdwijnen dan even, de DJ zegt alleen "Quiztijd!"), <b>uit welk jaar?</b> (nagekeken jaartallen) en vragen van Claude uit Wikipedia (als Claude als DJ aan staat).</div>
+          <div class="extra"><span class="k">Hoe vaak</span><select id="sQuiz"><option value="uit">Uit (alleen met de knop)</option><option value="soms">Soms (± elke 5 nummers)</option><option value="vaak">Vaak (± elke 3 nummers)</option></select>
+            <span class="k" style="min-width:0">Plek</span><select id="sQuizPos"><option value="onder">Onder</option><option value="links">Links</option><option value="rechts">Rechts</option></select>
+            <span class="k" style="min-width:0">Tijd</span><select id="sQuizDuur"><option value="20">20 s</option><option value="30">30 s</option><option value="45">45 s</option></select></div>
+          <div class="extra"><button class="btn" id="sQuizNu" style="padding:8px 12px;font-size:13px">🎯 Quizvraag nu</button>
+            <button class="btn" id="sQuizStand" style="padding:8px 12px;font-size:13px">🏆 Stand op de beamer</button>
+            <button class="btn" id="sQuizReset" style="padding:6px 10px;font-size:12px">Stand wissen</button>
+            <span id="sQuizStat" style="font-size:12.5px;color:var(--dim)"></span></div>
+        </div>
         <div class="set">
           <div class="lbl"><b>🎤 Verzoeknummers</b><label class="sw"><input type="checkbox" id="sReq"><i></i></label></div>
           <div class="desc">Gasten kiezen uit echte zoekresultaten van YouTube/Spotify en sturen een nummer in.</div>
@@ -1623,7 +1663,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}if(hueBeatT){clearInterval(hueBeatT);hueBeatT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,beatOffsetMs:0,hueLatencyMs:120,aiDj:false,aiDjModel:'haiku',aiDjEvery:1,aiDjMode:'ordenen',aiDjBrief:'',aiDjNamen:true,aiDjWeetjes:'uit',lyrics:false,lyricsSize:100,lyricsOffset:0,jingles:'uit',djName:'',jingleFx:'radio',jingleSfx:true,avondPlan:false,syncOffsetMs:0,avondStart:'20:00',avondPiek:'23:00',avondEind:'01:00',afsluiter:'',audioServer:false,cfgTab:'algemeen'};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,beatOffsetMs:0,hueLatencyMs:120,aiDj:false,aiDjModel:'haiku',aiDjEvery:1,aiDjMode:'ordenen',aiDjBrief:'',aiDjNamen:true,aiDjWeetjes:'uit',lyrics:false,lyricsSize:100,lyricsOffset:0,jingles:'uit',djName:'',jingleFx:'radio',jingleSfx:true,avondPlan:false,syncOffsetMs:0,quiz:'uit',quizPos:'onder',quizDuur:30,avondStart:'20:00',avondPiek:'23:00',avondEind:'01:00',afsluiter:'',audioServer:false,cfgTab:'algemeen'};
 var CFG={};
 // Instellingen staan in settings.json naast de exe (bron van waarheid); localStorage
 // is alleen nog een reservekopie. Eerste start met de nieuwe versie: de oude
@@ -1652,7 +1692,7 @@ var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
   'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc',
   'reqAuto','requests','fade','fadeSec','autohide','toasts','hueMode','hueTempo','hueBri','hueFlash',
-  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djFx','djIntonation','djEngine','mp3Norm','beatOffsetMs','audioServer','lyrics','lyricsSize','lyricsOffset','aiDj','aiDjMode','aiDjWeetjes','jingles','syncOffsetMs'];
+  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djFx','djIntonation','djEngine','mp3Norm','beatOffsetMs','audioServer','lyrics','lyricsSize','lyricsOffset','aiDj','aiDjMode','aiDjWeetjes','jingles','syncOffsetMs','quiz','quizPos','quizDuur'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
@@ -1933,6 +1973,12 @@ function bindCfgUI(){
   f('sAiBrief').value=CFG.aiDjBrief||'';f('sAiBrief').oninput=function(){CFG.aiDjBrief=this.value;saveCfg();};
   f('sAiRun').onclick=function(){if(!CFG.aiDj){toast('Zet eerst "Claude als DJ" aan');return;}aiRun('handmatig gestart door de organisator');toast('🤖 Claude doet een ronde…');};
   f('sAiCheck').onclick=function(){aiUI(2);};
+  f('sQuiz').value=CFG.quiz||'uit';f('sQuiz').onchange=function(){CFG.quiz=this.value;saveCfg();djPlanned=null;};
+  f('sQuizPos').value=CFG.quizPos||'onder';f('sQuizPos').onchange=function(){CFG.quizPos=this.value;saveCfg();quizRender();};
+  f('sQuizDuur').value=String(CFG.quizDuur||30);f('sQuizDuur').onchange=function(){CFG.quizDuur=parseInt(this.value)||30;saveCfg();};
+  f('sQuizNu').onclick=function(){var q=quizMake(TRACKS[idx],false);if(!q){toast('🎯 Geen quizvraag te maken voor dit nummer');return;}quizStart(q);};
+  f('sQuizStand').onclick=function(){quizShowStand();};
+  f('sQuizReset').onclick=function(){if(!confirm('De quizstand wissen?'))return;fetch('quiz/reset',{method:'POST'}).then(function(){toast('🎯 Quizstand gewist');});};
   f('sAvond').checked=!!CFG.avondPlan;f('sAvond').onchange=function(){CFG.avondPlan=this.checked;saveCfg();aiPostState();avondUI();};
   [['sAvStart','avondStart'],['sAvPiek','avondPiek'],['sAvEind','avondEind'],['sAvSluit','afsluiter']].forEach(function(p){
     f(p[0]).value=CFG[p[1]]||'';f(p[0]).onchange=function(){CFG[p[1]]=this.value;saveCfg();aiPostState();avondUI();};});
@@ -2099,6 +2145,7 @@ function aiTrackObj(t){
   if(nm&&nm.gecontroleerd)o.naam_gecontroleerd=true;
   else {o.ruwe_titel=String(t.title||'');if(t.artist)o.kanaal=String(t.artist);}
   if(nm&&nm.weetjes&&nm.weetjes.length)o.weetjes=nm.weetjes.length;
+  if(nm&&nm.quiz&&nm.quiz.length)o.quizvragen=nm.quiz.length;
   if(nm&&(nm.spreek_artiest||nm.spreek_titel))o.uitspraak=(nm.spreek_artiest||nm.artiest)+' - '+(nm.spreek_titel||nm.titel);
   return o;
 }
@@ -2138,7 +2185,7 @@ function aiRun(reason,opt){
   setTimeout(function(){
     fetch('aidj/run',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({reason:reason,model:CFG.aiDjModel||'haiku',mode:CFG.aiDjMode||'ordenen',brief:CFG.aiDjBrief||'',
-        namen:CFG.aiDjNamen!==false,weetjes:CFG.aiDjWeetjes||'uit',taak:opt.taak||''})})
+        namen:CFG.aiDjNamen!==false,weetjes:CFG.aiDjWeetjes||'uit',taak:opt.taak||'',quiz:(CFG.quiz||'uit')!=='uit'})})
       .then(function(r){return r.json();}).then(function(j){if(j&&j.started){AIX.running=true;aiUI();}else{aiNamesKeepalive(false);if(j&&j.reason)toast('🤖 '+j.reason);}}).catch(function(){aiNamesKeepalive(false);});
   },400);
 }
@@ -2434,6 +2481,7 @@ function playCurrent(){
   if(!IS_DISPLAY&&TRACKS[idx]&&TRACKS[idx].reqBy)setTimeout(function(){showShoutout(TRACKS[idx].reqBy,TRACKS[idx].title);},400);
   if(!IS_DISPLAY&&CFG.autoDJ&&order.indexOf(idx)>=order.length-1)setTimeout(autoDJFill,600);
   try{djAnnounce();}catch(e){}
+  try{if(!CFG.dj)quizTrackStart();}catch(e){}
   try{aiAfterStart(TRACKS[idx]);}catch(e){}
   if(!IS_DISPLAY)try{moodCur();}catch(e){}
   if(IS_DISPLAY){try{if(player&&player.setPlaybackRate)player.setPlaybackRate(1);}catch(e){}if(audioEl)audioEl.playbackRate=1;}
@@ -3506,6 +3554,7 @@ function djPlanNext(){
   var ctx=djCtxFor(nx,nx2,t);
   var fact=djFactPlan(nx,t);
   djPlanned={id:nx.id,prev:t.id,line:line,ctx:ctx,fact:fact};
+  if(quizDue()&&!nx.reqBy){var qz=quizMake(nx,true);if(qz){djPlanned.quiz=qz;djPlanned.quizSegs=quizIntroSegs(qz);if(djPlanned.quizSegs.length)djFetch(djPlanned.quizSegs).catch(function(){});}}
   if(djJingleDue()&&!nx.reqBy&&!fact){   // jingle alvast klaarzetten
     var jl=djJinglePick(); if(jl){djPlanned.jingle=djJingleSegs(jl);if(djPlanned.jingle.length)djFetch(djPlanned.jingle,null,CFG.jingleFx||'radio').catch(function(){});}
   }
@@ -3525,6 +3574,23 @@ function djAnnounce(){
   var t=TRACKS[idx];if(!t)return;
   var prev=djPrev;
   var planned=(djPlanned&&djPlanned.id===t.id&&(!prev||djPlanned.prev===prev.id))?djPlanned:null;
+  // quiz bij dit nummer? dan zegt de DJ alleen "Quiztijd!" (plus eventueel de winnaar van de vorige vraag)
+  var qz=(planned&&planned.quiz)||null;
+  if(!qz&&quizDue()&&!t.reqBy)qz=quizMake(t,true);
+  if(qz){
+    quizPre(qz);
+    quizGap=0;quizNeed=CFG.quiz==='vaak'?2+Math.floor(Math.random()*2):4+Math.floor(Math.random()*3);
+    var qs=(planned&&planned.quiz===qz&&planned.quizSegs)||quizIntroSegs(qz);
+    qs=quizAfkondiging(prev).concat(qs);
+    if(qs.length){var started=false,go=function(){if(started)return;started=true;quizStart(qz);};
+      setTimeout(function(){djPlaySegs(qs,go);},450);setTimeout(go,15000);}   // valt de stem weg, dan start de vraag toch
+    else quizStart(qz);
+    djPrev=t;djPlayedCount++;djJingleGap++;
+    setTimeout(djPlanNext,8000);
+    return;
+  }
+  quizGap++;
+  var qa=quizAfkondiging(prev);
   var fp=planned?planned.fact:djFactPlan(t,prev);
   if(fp&&djFactsSaid[fp.w.tekst])fp=null;
   var same=planned&&planned.fact===fp, segs;
@@ -3544,6 +3610,11 @@ function djAnnounce(){
   if(djJingleDue()&&!t.reqBy&&!fp&&!aiLine){
     jingle=(planned&&planned.jingle&&planned.jingle.length)?planned.jingle:null;
     if(!jingle){var jl=djJinglePick();if(jl)jingle=djJingleSegs(jl);}
+  }
+  if(qa.length){   // winnaar van de quiz noemen (gaat voor een jingle); dan geen tweede "Dat was…"
+    if(!aiLine){var nx2=djNextOf(idx),l2=djChooseLine(t,nx2,false);
+      segs=djWithFact(l2?djLineSegs(l2,djCtxFor(t,nx2,prev)):[],fp&&fp.kind==='aan'?fp:null);}
+    segs=djJoinSegs(qa,segs||[]);jingle=null;
   }
   if(jingle&&jingle.length){var jg=jingle;djJingleDone();setTimeout(function(){djPlayJingle(jg);},450);}
   else if(segs&&segs.length){var sg=segs;setTimeout(function(){djPlaySegs(sg);},450);}
@@ -3605,6 +3676,8 @@ function startBus(){
       }
       if(m.type!=='cmd')return;
       if(m.action==='getcfg'){if(!IS_DISPLAY)sendCfgState();return;}
+      if(m.action==='quiznu'){if(!IS_DISPLAY){var qn=quizMake(TRACKS[idx],false);if(qn)quizStart(qn);else toast('🎯 Geen quizvraag te maken voor dit nummer');}return;}
+      if(m.action==='quizstand'){if(!IS_DISPLAY)quizShowStand();return;}
       if(m.action==='prefetch'){if(!IS_DISPLAY){prefetchAll();toast('Alle video\'s worden opgezocht…');}return;}
       if(m.action==='resetplayed'){if(!IS_DISPLAY)resetPlayed();return;}
       if(m.action==='synctest'){if(IS_DISPLAY)syncTestRun(!!m.on);return;}
@@ -3649,6 +3722,7 @@ function startBus(){
         return;
       }
       if(m.type==='aidj'){aiHandle(m);return;}
+      if(m.type==='quiz'){quizMsg(m);return;}
       if(m.type==='newphoto'){loadFotos();if(!adminOn()&&m.file)showSelfiePop(m.file);return;}
       if(m.type==='reaction'&&m.emoji){reactCount++;if(!IS_DISPLAY){moodCur().reacties++;MOOD.reactTimes.push(Date.now());}try{updateDash();}catch(e){}spawnReaction(String(m.emoji).slice(0,4));return;}
       if(m.type==='reqboard'){handleBoard(m.board);return;}
@@ -3945,4 +4019,156 @@ function syncTestRun(on){
     },50);
   }
 }
+/* ---------- muziekquiz ---------- */
+var QUIZ={cur:null,pre:null,reveal:null,stand:null,hideAt:0,used:{},lastResult:null,qrUrl:'',built:false};
+var quizGap=0, quizNeed=4;
+function quizDue(){return !IS_DISPLAY&&CFG.quiz&&CFG.quiz!=='uit'&&quizGap>=quizNeed&&!QUIZ.cur;}
+// zonder DJ-stem: de vraag gewoon na een paar seconden tonen
+function quizTrackStart(){
+  if(IS_DISPLAY)return;
+  var t=TRACKS[idx];
+  if(quizDue()&&t&&!t.reqBy){var q=quizMake(t,true);if(q){quizPre(q);quizGap=0;quizNeed=CFG.quiz==='vaak'?2+Math.floor(Math.random()*2):4+Math.floor(Math.random()*3);setTimeout(function(){if(TRACKS[idx]===t)quizStart(q);},3000);return;}}
+  quizGap++;
+}
+function quizShuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x;}return a;}
+function quizCut(s,n){s=String(s||'').trim();return s.length>n?s.slice(0,n-1)+'…':s;}
+// naam betrouwbaar genoeg voor een quiz? (door Claude nagekeken, of "Artiest - Titel" in de titel)
+function quizNamesOk(t){var nm=NAMES[trackKey(t)];return (nm&&nm.gecontroleerd&&nm.titel)||String(t.title||'').indexOf(' - ')>0;}
+function quizPool(t,field){
+  var me=djTrackNames(t)[field].toLowerCase(), seen={}, out=[];seen[me]=1;
+  TRACKS.forEach(function(x){if(x===t||!quizNamesOk(x))return;var v=String(djTrackNames(x)[field]||'').trim();var k=v.toLowerCase();
+    if(v.length<2||seen[k])return;seen[k]=1;out.push(v);});
+  return quizShuffle(out);
+}
+function quizMake(t,blindOk){
+  if(!t||!trackKey(t))return null;
+  var n=djTrackNames(t), nm=NAMES[trackKey(t)], c=[];
+  ((nm&&nm.quiz)||[]).forEach(function(q){if(!QUIZ.used[q.vraag]&&q.opties&&q.opties.length===4)c.push({w:3,make:function(){
+    var idxs=quizShuffle([0,1,2,3]);return {soort:'claude',vraag:q.vraag,opties:idxs.map(function(i){return q.opties[i];}),goed:idxs.indexOf(q.goed)};}});});
+  if(nm&&/^\d{4}$/.test(String(nm.jaar||''))){
+    c.push({w:2,make:function(){
+      var y=parseInt(nm.jaar,10), now=new Date().getFullYear(), set={}, ys=[y];set[y]=1;
+      var offs=quizShuffle([-9,-7,-5,-4,-3,-2,2,3,4,5,7,9]);
+      for(var i=0;i<offs.length&&ys.length<4;i++){var v=y+offs[i];if(v<1940||v>now||set[v])continue;set[v]=1;ys.push(v);}
+      if(ys.length<4)return null;
+      ys=quizShuffle(ys);return {soort:'jaar',vraag:'Uit welk jaar komt «'+quizCut(n.titel,60)+'»?',opties:ys.map(String),goed:ys.indexOf(y)};}});
+  }
+  if(blindOk&&quizNamesOk(t)){
+    var pa=quizPool(t,'artiest'), pt=quizPool(t,'titel');
+    if(n.artiest&&pa.length>=3)c.push({w:2,make:function(){var o=quizShuffle([n.artiest].concat(pa.slice(0,3))).map(function(x){return quizCut(x,44);});
+      return {soort:'artiest',vraag:'Wie zingt dit nummer?',opties:o,goed:o.indexOf(quizCut(n.artiest,44))};}});
+    if(n.titel&&pt.length>=3)c.push({w:1,make:function(){var o=quizShuffle([n.titel].concat(pt.slice(0,3))).map(function(x){return quizCut(x,44);});
+      return {soort:'titel',vraag:'Hoe heet dit nummer?',opties:o,goed:o.indexOf(quizCut(n.titel,44))};}});
+  }
+  while(c.length){
+    var tot=0;c.forEach(function(x){tot+=x.w;});var r=Math.random()*tot,k=0;
+    for(;k<c.length;k++){r-=c[k].w;if(r<=0)break;}k=Math.min(k,c.length-1);
+    var q=c[k].make(); if(q&&q.goed>=0){q.trackId=String(t.id);return q;}
+    c.splice(k,1);
+  }
+  return null;
+}
+function quizIntroSegs(q){
+  if(!(DJPIPER.ok||djUseXtts()))return [];
+  var L={artiest:['Quiztijd! Pak je telefoon: wie zingt dit nummer?','Quiztijd! Wie hoor je hier? Antwoord op je telefoon!'],
+    titel:['Quiztijd! Hoe heet dit nummer? Antwoord op je telefoon!','Quiztijd! Weet jij hoe dit nummer heet? Pak je telefoon!'],
+    jaar:['Quiztijd! Uit welk jaar komt dit nummer? Pak je telefoon!'],
+    claude:['Quiztijd! Pak je telefoon, de vraag staat op het scherm!','Quizvraag! Kijk op het scherm en antwoord op je telefoon!']}[q.soort]||['Quiztijd!'];
+  return aiLineSegs(L[Math.floor(Math.random()*L.length)]);
+}
+// bij de afkondiging: winnaar van de vraag bij het vorige nummer noemen
+function quizAfkondiging(prev){
+  var r=QUIZ.lastResult; if(!r||r.said||!prev)return [];
+  if(String(prev.id)!==String(r.trackId)){   // nummer was al voorbij toen de uitslag kwam
+    if(Date.now()-(r.at||0)>6*60000)return [];
+    r.said=true;return r.snelste?aiLineSegs(r.snelste+' had de laatste quizvraag als snelste goed!'):[];
+  }
+  r.said=true;
+  var n=djTrackNames(prev,true), txt='';
+  if(r.soort==='artiest'||r.soort==='titel')txt='Dat was «'+n.titel+'» van «'+n.artiest+'»! '+(r.snelste?r.snelste+' had hem als snelste goed!':'Niemand had hem goed!');
+  else if(r.snelste)txt=r.snelste+' had de quizvraag als snelste goed!';
+  return txt?aiLineSegs(txt):[];
+}
+// meteen bij de start van het nummer: beamer moet titel/artiest al verbergen
+function quizPre(q){
+  if(IS_DISPLAY||!q||(q.soort!=='artiest'&&q.soort!=='titel'))return;
+  fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'quiz',action:'pre',trackId:q.trackId})}).catch(function(){});
+}
+function quizStart(q){
+  if(IS_DISPLAY||!q)return;
+  if(q.soort==='claude')QUIZ.used[q.vraag]=1;
+  fetch('quiz/start',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({vraag:q.vraag,opties:q.opties,goed:q.goed,soort:q.soort,trackId:q.trackId||'',duur:parseInt(CFG.quizDuur)||30})})
+    .then(function(r){if(!r.ok)throw 0;}).catch(function(){toast('🎯 Quizvraag starten mislukt');});
+}
+function quizShowStand(){
+  fetch('quiz/top').then(function(r){return r.json();}).then(function(j){
+    fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'quiz',action:'stand',top:(j&&j.top)||[]})}).catch(function(){});
+  });
+}
+function quizMsg(m){
+  var now=Date.now();
+  if(m.action==='pre'){QUIZ.pre={trackId:String(m.trackId),until:now+45000};quizRender();return;}
+  if(m.action==='start'){QUIZ.pre=null;
+    QUIZ.cur={qid:m.qid,vraag:m.vraag,opties:m.opties||[],soort:m.soort,trackId:m.trackId,end:now+(m.rest||0),duur:m.duur||30000,aantal:m.aantal||0};
+    QUIZ.reveal=null;QUIZ.stand=null;QUIZ.hideAt=0;
+    if(!IS_DISPLAY)toast('🎯 Quizvraag op het scherm');
+  } else if(m.action==='count'){
+    if(QUIZ.cur&&QUIZ.cur.qid===m.qid)QUIZ.cur.aantal=m.aantal;
+  } else if(m.action==='reveal'){
+    QUIZ.cur=null;QUIZ.reveal=m;QUIZ.stand=null;QUIZ.hideAt=now+12000;
+    if(!IS_DISPLAY){QUIZ.lastResult={trackId:m.trackId,soort:m.soort,snelste:m.snelste||'',said:false,at:Date.now()};
+      toast('🎯 Uitslag: '+(m.aantalGoed||0)+' van '+(m.aantal||0)+' goed'+(m.snelste?' · snelste: '+m.snelste:''));quizStat();}
+  } else if(m.action==='stand'){
+    if(QUIZ.cur)return;
+    QUIZ.reveal=null;QUIZ.stand=m.top||[];QUIZ.hideAt=now+15000;
+  } else if(m.action==='stop'||m.action==='reset'){
+    QUIZ.cur=null;QUIZ.reveal=null;QUIZ.stand=null;
+  }
+  quizRender();
+}
+function quizStat(){
+  var el=document.getElementById('sQuizStat');if(!el)return;
+  fetch('quiz/top').then(function(r){return r.json();}).then(function(j){var t=(j&&j.top)||[];
+    el.textContent=t.length?'Koploper: '+t[0].naam+' ('+t[0].punten+')':'';}).catch(function(){});
+}
+var QCOL=['#e5334b','#2f7cf6','#e0a800','#22a559'];
+function quizEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function quizRender(){
+  var box=document.getElementById('quizbox');if(!box)return;
+  box.className='pos-'+(CFG.quizPos||'onder')+((QUIZ.cur||QUIZ.reveal||QUIZ.stand)?' on':'');
+  var curId=String((TRACKS[idx]||{}).id);
+  var blind=(QUIZ.cur&&(QUIZ.cur.soort==='artiest'||QUIZ.cur.soort==='titel')&&curId===String(QUIZ.cur.trackId))||(QUIZ.pre&&QUIZ.pre.trackId===curId&&Date.now()<QUIZ.pre.until);
+  document.body.classList.toggle('quizblind',!!blind);
+  if(!QUIZ.cur&&!QUIZ.reveal&&!QUIZ.stand)return;
+  var h='';
+  if(QUIZ.stand){
+    h='<div class="qh">🏆 QUIZSTAND</div><div class="qo" style="grid-template-columns:1fr">'+
+      (QUIZ.stand.length?QUIZ.stand.slice(0,5).map(function(p,i){return '<div class="o"><b style="background:'+QCOL[i%4]+'">'+(i+1)+'</b><span>'+quizEsc(p.naam)+'</span><i>'+p.punten+'</i></div>';}).join(''):'<div class="o"><span>Nog niemand heeft meegespeeld</span></div>')+'</div>';
+    box.innerHTML=h;QUIZ.built=false;return;
+  }
+  var q=QUIZ.cur||QUIZ.reveal, rv=QUIZ.reveal, tot=0;
+  if(rv)(rv.verdeling||[]).forEach(function(x){tot+=x;});
+  h='<div class="qh">🎯 MUZIEKQUIZ<span class="qn" id="qzN">'+(rv?(rv.aantalGoed||0)+' van '+(rv.aantal||0)+' goed':(q.aantal||0)+' antwoorden')+'</span></div>'+
+    '<div class="qv">'+quizEsc(q.vraag).replace(/«/g,'“').replace(/»/g,'”')+'</div><div class="qo">'+
+    (q.opties||[]).map(function(o,i){
+      var cls=rv?(i===rv.goed?' goed':' fout'):'', pct=rv&&tot?Math.round((rv.verdeling[i]||0)/tot*100):0;
+      return '<div class="o'+cls+'"><div class="bar" style="width:'+(rv?pct:0)+'%"></div><b style="background:'+QCOL[i]+'">'+'ABCD'[i]+'</b><span>'+quizEsc(o)+'</span>'+(rv?'<i>'+pct+'%</i>':'')+'</div>';}).join('')+'</div>';
+  if(!rv)h+='<div class="qt"><div id="qzT"></div></div><div class="qf"><div class="qr" id="qzQR"></div><div>📱 Speel mee op je telefoon: scan de code of open de verzoekpagina.</div></div>';
+  else h+='<div class="top">'+(rv.snelste?'⚡ Snelste: '+quizEsc(rv.snelste)+'&nbsp;&nbsp;':'')+((rv.top||[]).slice(0,3).map(function(p,i){return '🏆'.repeat(i?0:1)+(i+1)+'. '+quizEsc(p.naam)+' '+p.punten;}).join(' · '))+'</div>';
+  box.innerHTML=h;
+  if(!rv){var base=baseUrl(),el=document.getElementById('qzQR');
+    if(base&&typeof QRCode!=='undefined'&&el){new QRCode(el,{text:base+'/verzoek.html',width:144,height:144,correctLevel:QRCode.CorrectLevel.M});}
+    else if(el)el.style.display='none';}
+}
+setInterval(function(){
+  var now=Date.now();
+  if(QUIZ.cur){var b=document.getElementById('qzT');if(b)b.style.transform='scaleX('+Math.max(0,(QUIZ.cur.end-now)/QUIZ.cur.duur).toFixed(3)+')';
+    var n=document.getElementById('qzN');if(n)n.textContent=(QUIZ.cur.aantal||0)+' antwoorden';
+    if(now>QUIZ.cur.end+8000){QUIZ.cur=null;quizRender();}}   // uitslag kwam niet (server weg?): opruimen
+  else if((QUIZ.reveal||QUIZ.stand)&&QUIZ.hideAt&&now>QUIZ.hideAt){QUIZ.reveal=null;QUIZ.stand=null;quizRender();}
+  if(QUIZ.pre&&(now>QUIZ.pre.until||String((TRACKS[idx]||{}).id)!==QUIZ.pre.trackId)){QUIZ.pre=null;quizRender();}
+},100);
+// pagina (her)geladen tijdens een vraag: meteen meedoen
+fetch('quiz/state').then(function(r){return r.json();}).then(function(j){if(j&&j.actief)quizMsg(j.actief);}).catch(function(){});
 </script></body></html>
