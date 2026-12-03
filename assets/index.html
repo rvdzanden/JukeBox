@@ -852,6 +852,13 @@ body.lyron #stagetitle{opacity:0!important}
 <script>
 var IS_DISPLAY=(/[?&]display=1/.test(location.search))||location.pathname.indexOf('display')>-1;
 var TRACKS=[], idx=0, player=null, ready=false, skipTimer=null, order=[], shuffle=false, bannerT=null;
+// logboek.txt op de server: waarom stopte/startte de muziek? (alleen de speler-pc)
+function jlog(msg){
+  if(IS_DISPLAY)return;
+  var t=TRACKS[idx]||{};
+  try{fetch('log',{method:'POST',body:msg+'  ['+(t.title||'?').slice(0,60)+']'}).catch(function(){});}catch(e){}
+}
+var resumeQuiet=false;   // na herladen midden in het feest: zonder nieuwe aankondiging verder
 var partyStarted=false;   // pas true na de eerste ▶ (op de pc of via de telefoon); tot dan speelt er niets vanzelf
 var userPaused=false;   // alleen true als de gebruiker zélf pauzeert; de bewaker laat de master anders nooit stilvallen
 var played={}, curStarted=false;
@@ -1504,7 +1511,7 @@ function initAudio(){
   audioEl=document.getElementById('audiop');
   audioEl.addEventListener('play',function(){if(CFG.fade){fadeInStart=Date.now();audioEl.volume=0;}else{audioEl.volume=1;}});
   audioEl.addEventListener('ended',function(){if(IS_DISPLAY)return;markPlayed(idx);next();});
-  audioEl.addEventListener('error',function(){toast('MP3 laadt niet — overslaan');skipTimer=setTimeout(next,1500);});
+  audioEl.addEventListener('error',function(){if(!IS_DISPLAY&&!partyStarted)return;toast('MP3 laadt niet — overslaan');jlog('⏭ mp3 laadt niet, overslaan');skipTimer=setTimeout(next,1500);});
 }
 function importMp3s(){
   fetch('mp3list').then(function(r){return r.json()}).then(function(list){
@@ -2383,7 +2390,26 @@ function hideBanner(){clearTimeout(bannerT);document.getElementById('banner').cl
 function load(){
   fetch('tracks.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
     TRACKS=d; order=TRACKS.map(function(_,i){return i}); buildList(); setNow();
+    if(!IS_DISPLAY)resumeIfRunning();
   });
+}
+// Laadt de speler-pagina opnieuw terwijl het feest bezig is (F5, Chrome ruimt een tabblad op…)?
+// Dan meteen verder met hetzelfde nummer op dezelfde plek. Een verse start blijft gepauzeerd.
+function resumeIfRunning(){
+  fetch('partystate',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    var p=j&&j.pos; if(!p||j.age<0||j.age>90000||p.paused)return;
+    var i=-1;for(var k=0;k<TRACKS.length;k++)if(String(TRACKS[k].id)===String(p.id)){i=k;break;}
+    if(i<0)return;
+    var at=(p.t||0)+(p.paused||p.buf?0:j.age/1000);
+    idx=i;resumeQuiet=true;playCurrent();
+    jlog('↻ pagina opnieuw geladen tijdens het feest: verder op '+Math.round(at)+' s');
+    var tries=0,iv=setInterval(function(){
+      tries++;if(tries>60){clearInterval(iv);toast('🔇 Klik één keer op het scherm om verder te spelen');return;}
+      var t=TRACKS[idx]||{};
+      if((t.type||'yt')==='mp3'){if(audioEl&&audioEl.duration){if(at<audioEl.duration-5)audioEl.currentTime=at;clearInterval(iv);}}
+      else if(ready&&player&&player.getPlayerState&&player.getPlayerState()===1){try{if(at<player.getDuration()-5)player.seekTo(at,true);}catch(e){}clearInterval(iv);}
+    },250);
+  }).catch(function(){});
 }
 var saveT=null,saveBusy=false,saveAgain=false;
 function saveTracks(){ // debounce + nooit twee saves tegelijk
@@ -2475,7 +2501,8 @@ function playCurrent(){
   if(!IS_DISPLAY&&TRACKS[idx]&&TRACKS[idx].reqBy)setTimeout(function(){showShoutout(TRACKS[idx].reqBy,TRACKS[idx].title);},400);
   if(!IS_DISPLAY&&CFG.autoDJ&&order.indexOf(idx)>=order.length-1)setTimeout(autoDJFill,600);
   try{djAnnounce();}catch(e){}
-  try{if(!CFG.dj)quizTrackStart();}catch(e){}
+  try{if(!CFG.dj&&!resumeQuiet)quizTrackStart();}catch(e){}
+  if(!CFG.dj)resumeQuiet=false;
   try{aiAfterStart(TRACKS[idx]);}catch(e){}
   if(!IS_DISPLAY)try{moodCur();}catch(e){}
   if(IS_DISPLAY){try{if(player&&player.setPlaybackRate)player.setPlaybackRate(1);}catch(e){}if(audioEl)audioEl.playbackRate=1;}
@@ -2525,7 +2552,11 @@ function onYouTubeIframeAPIReady(){
     events:{'onReady':function(){ready=true;captionsOff();if(IS_DISPLAY&&player.mute)player.mute();},'onStateChange':onState,'onError':onError}});
 }
 var lastEnd=0;
+var ytPauseLogAt=0;
 function onState(e){
+  if(!IS_DISPLAY&&partyStarted){
+    if(e.data===YT.PlayerState.PAUSED&&!userPaused&&Date.now()-ytPauseLogAt>5000){ytPauseLogAt=Date.now();jlog('⚠ YouTube pauzeerde zelf (de bewaker zet hem weer aan)');}
+  }
   if(e.data===YT.PlayerState.PLAYING){captionsOff();curStarted=true;if(IS_DISPLAY&&player.mute)player.mute();
     // Op de master met dashboard is de video verborgen -> lage kwaliteit = minder
     // bandbreedte = minder bufferen (de beamer houdt zelf hoge kwaliteit).
@@ -2533,24 +2564,26 @@ function onState(e){
     if(CFG.fade){fadeInStart=Date.now();setVol('yt',0);}else{setVol('yt',1);}}
   if(e.data===YT.PlayerState.ENDED){if(IS_DISPLAY)return;var n=Date.now();if(n-lastEnd<1200)return;lastEnd=n;markPlayed(idx);next();}
 }
-function onError(){if(!IS_DISPLAY&&!partyStarted)return;clearTimeout(skipTimer);skipTimer=setTimeout(next,1800);}
+function onError(e){if(!IS_DISPLAY&&!partyStarted)return;jlog('⏭ YouTube-fout '+(e&&e.data)+', overslaan');clearTimeout(skipTimer);skipTimer=setTimeout(next,1800);}
 
-function togglePlay(){
+function togglePlay(src){
+  src=typeof src==='string'?src:'knop op de pc';
   if(!IS_DISPLAY&&!partyStarted){   // eerste ▶: het feest begint
     if(!TRACKS.length)return;
+    jlog('▶ feest gestart ('+src+')');
     playCurrent();document.getElementById('playpause').textContent='⏸';return;
   }
   var t=TRACKS[idx]||{};var type=t.type||'yt';
   if(type==='mp3'&&audioEl){
-    if(audioEl.paused){userPaused=false;audioEl.play();document.getElementById('playpause').textContent='⏸';}
-    else{userPaused=true;audioEl.pause();document.getElementById('playpause').textContent='▶';}
+    if(audioEl.paused){userPaused=false;audioEl.play();document.getElementById('playpause').textContent='⏸';jlog('▶ verder ('+src+')');}
+    else{userPaused=true;audioEl.pause();document.getElementById('playpause').textContent='▶';jlog('⏸ pauze ('+src+')');}
     return;
   }
-  if(type==='spotify'&&spCtrl){spCtrl.togglePlay();return;}
+  if(type==='spotify'&&spCtrl){spCtrl.togglePlay();jlog('⏯ spotify ('+src+')');return;}
   if(!player)return;
   var s=player.getPlayerState();
-  if(s===YT.PlayerState.PLAYING){userPaused=true;player.pauseVideo();document.getElementById('playpause').textContent='▶';}
-  else{userPaused=false;player.playVideo();document.getElementById('playpause').textContent='⏸';}
+  if(s===YT.PlayerState.PLAYING){userPaused=true;player.pauseVideo();document.getElementById('playpause').textContent='▶';jlog('⏸ pauze ('+src+')');}
+  else{userPaused=false;player.playVideo();document.getElementById('playpause').textContent='⏸';jlog('▶ verder ('+src+')');}
 }
 function doShuffle(){
   shuffle=!shuffle;document.getElementById('shuffle').style.color=shuffle?'#ff2d78':'';
@@ -2628,6 +2661,8 @@ try{if(localStorage.getItem('lola_side')==='1'){document.getElementById('side').
 // eerste klik/toets op de pc: geluid (jingles, synctest) alvast ontgrendelen
 ['pointerdown','keydown'].forEach(function(ev){document.addEventListener(ev,function un(){
   try{if(!jingleCtx)jingleCtx=new (window.AudioContext||window.webkitAudioContext)();if(jingleCtx.state==='suspended')jingleCtx.resume();}catch(e){}
+  if(!IS_DISPLAY&&partyStarted&&!userPaused){var t=TRACKS[idx]||{};
+    try{if((t.type||'yt')==='mp3'){if(audioEl&&audioEl.paused)audioEl.play().catch(function(){});}else if(player&&player.getPlayerState()!==1)player.playVideo();}catch(e){}}
   document.removeEventListener(ev,un,true);},true);});
 if(IS_DISPLAY){
   document.getElementById('side').classList.add('collapsed');
@@ -2708,7 +2743,7 @@ document.addEventListener('keydown',function(e){
   if(document.getElementById('cfg').classList.contains('open'))return;   // geen sneltoetsen achter het instellingenscherm
   if(IS_DISPLAY&&(e.key==='Escape'))return;
   if(e.key==='Escape')closeCfg();
-  else if(e.key===' '){e.preventDefault();togglePlay();}
+  else if(e.key===' '){e.preventDefault();togglePlay('spatiebalk');}
   else if(e.key==='ArrowRight')next();
   else if(e.key==='ArrowLeft')prev();
   else if(e.key.toLowerCase()==='p')toggleList();
@@ -2913,7 +2948,7 @@ setInterval(function(){
 // display-kant). Valt de master toch ongewild stil of blijft hij bufferen, dan
 // hervatten we hem automatisch — en bij een echte hang springen we vooruit naar
 // de live-positie zodat beeld én geluid meteen weer meelopen.
-var wdLastPos=-1, wdStall=0;
+var wdLastPos=-1, wdStall=0, wdEnded=0;
 setInterval(function(){
   if(IS_DISPLAY)return;
   if(!partyStarted)return;                    // nog niet op ▶ gedrukt -> niets vanzelf starten
@@ -2926,13 +2961,19 @@ setInterval(function(){
     if(st===YT.PlayerState.PAUSED||st===YT.PlayerState.CUED){   // ongewild gepauzeerd (of YouTube "verder kijken?") -> meteen door
       try{player.playVideo();}catch(e){} wdStall=0; return;
     }
+    if(st===YT.PlayerState.ENDED){   // einde gemist? na ±3 s gewoon door naar het volgende nummer
+      wdEnded++; if(wdEnded>=4){wdEnded=0;jlog('⏭ bewaker: video bleef op "afgelopen" staan, volgende nummer');markPlayed(idx);next();}
+      return;
+    }
+    wdEnded=0;
     // Vast? Dat is buffering OF "speelt" maar de tijd loopt niet -> tel op.
     var cp=0; try{cp=player.getCurrentTime()||0;}catch(e){}
     if(st!==YT.PlayerState.ENDED && Math.abs(cp-wdLastPos)<0.05) wdStall++; else wdStall=0;
     wdLastPos=cp;
-    if(wdStall>=4){try{player.seekTo(cp+0.5,true);player.playVideo();}catch(e){}wdStall=0;}  // ~3s echt vast -> vooruit springen
+    if(wdStall>=4){try{player.seekTo(cp+0.5,true);player.playVideo();}catch(e){}wdStall=0;jlog('⚠ bewaker: video hing vast, iets vooruit gesprongen');}  // ~3s echt vast -> vooruit springen
   } else if(type==='mp3'){
-    if(audioEl&&audioEl.paused&&audioEl.src){try{audioEl.play().catch(function(){});}catch(e){}}
+    if(audioEl&&audioEl.paused&&audioEl.src&&!audioEl.ended){try{audioEl.play().catch(function(){});}catch(e){}if(Date.now()-ytPauseLogAt>10000){ytPauseLogAt=Date.now();jlog('⚠ mp3 stond stil, bewaker zet hem weer aan');}}
+    else if(audioEl&&audioEl.ended){wdEnded++;if(wdEnded>=4){wdEnded=0;jlog('⏭ bewaker: mp3 was afgelopen, volgende nummer');markPlayed(idx);next();}}
   }
 },800);
 /* ---------- dubbel-detectie & geschiedenis ---------- */
@@ -3573,6 +3614,7 @@ function djPlanAi(text){
 function djAnnounce(){
   if(!CFG.dj||IS_DISPLAY)return;
   var t=TRACKS[idx];if(!t)return;
+  if(resumeQuiet){resumeQuiet=false;djPrev=t;setTimeout(djPlanNext,8000);return;}   // na herladen: geen nieuwe aankondiging
   var prev=djPrev;
   var planned=(djPlanned&&djPlanned.id===t.id&&(!prev||djPlanned.prev===prev.id))?djPlanned:null;
   // quiz bij dit nummer? dan zegt de DJ alleen "Quiztijd!" (plus eventueel de winnaar van de vorige vraag)
@@ -3686,7 +3728,7 @@ function startBus(){
       if(IS_DISPLAY&&(m.action==='next'||m.action==='prev'||m.action==='playid'||m.action==='shuffle'))return;
       if(m.action==='next')next();
       else if(m.action==='prev')prev();
-      else if(m.action==='toggle')togglePlay();
+      else if(m.action==='toggle')togglePlay('telefoon/bediening');
       else if(m.action==='shuffle')doShuffle();
       else if(m.action==='playid'){var i=-1;for(var k=0;k<TRACKS.length;k++)if(String(TRACKS[k].id)===String(m.id)){i=k;break;}if(i>-1)jumpTo(i);}
       else if(m.action==='reload')reloadTracks();

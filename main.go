@@ -1,10 +1,9 @@
 package main
 
 import (
-	"encoding/base64"
-	_ "embed"
-	"sync"
 	"bytes"
+	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,6 +17,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -26,14 +26,15 @@ var root string
 var saveMu sync.Mutex
 
 type reqItem struct {
-	ID      string          `json:"id"`
-	Track   json.RawMessage `json:"track"`
-	Name    string          `json:"name"`
-	Votes   int             `json:"votes"`
-	Cid     string          `json:"cid"`
-	IP      string          `json:"ip"`
-	voters  map[string]bool
+	ID     string          `json:"id"`
+	Track  json.RawMessage `json:"track"`
+	Name   string          `json:"name"`
+	Votes  int             `json:"votes"`
+	Cid    string          `json:"cid"`
+	IP     string          `json:"ip"`
+	voters map[string]bool
 }
+
 var reqMu sync.Mutex
 var reqBoard = []*reqItem{}
 var blockMu sync.Mutex
@@ -192,6 +193,7 @@ func bootstrap() {
 });
 `))
 }
+
 var vidRe = regexp.MustCompile(`"videoId":"([a-zA-Z0-9_-]{11})"`)
 
 func jsonOut(w http.ResponseWriter, v interface{}) {
@@ -431,6 +433,11 @@ func main() {
 			trimmed = trimmed[:len(trimmed)-1] + fmt.Sprintf(",\"st\":%d}", time.Now().UnixMilli())
 			body = []byte(trimmed)
 		}
+		if mtype == "pos" {
+			partyMu.Lock()
+			partyLastPos, partyLastAt = string(body), time.Now()
+			partyMu.Unlock()
+		}
 		if strings.Contains(string(body), "\"type\":\"state\"") {
 			muClients.Lock()
 			lastState = string(body)
@@ -534,7 +541,10 @@ func main() {
 		jsonOut(w, map[string]interface{}{"ok": pw == "" || in.Pw == pw})
 	})
 	mux.HandleFunc("/block", func(w http.ResponseWriter, r *http.Request) {
-		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		if !isAdmin(r) {
+			http.Error(w, "auth", 403)
+			return
+		}
 		var in struct{ Cid, IP string }
 		json.NewDecoder(r.Body).Decode(&in)
 		addBlock(in.Cid, in.IP)
@@ -592,7 +602,10 @@ func main() {
 		jsonOut(w, map[string]interface{}{"ok": true})
 	})
 	mux.HandleFunc("/reqremove", func(w http.ResponseWriter, r *http.Request) {
-		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		if !isAdmin(r) {
+			http.Error(w, "auth", 403)
+			return
+		}
 		var in struct{ ID string }
 		json.NewDecoder(r.Body).Decode(&in)
 		reqMu.Lock()
@@ -729,6 +742,7 @@ func main() {
 	mux.HandleFunc("/aidj/names", handleAiNames)
 	mux.HandleFunc("/lyrics", handleLyrics)
 	registerQuiz(mux)
+	registerLogboek(mux)
 	mux.HandleFunc("/mcp", handleMCP)
 	mux.HandleFunc("/funnylist", func(w http.ResponseWriter, r *http.Request) {
 		out := []string{}
@@ -755,7 +769,10 @@ func main() {
 		jsonOut(w, out)
 	})
 	mux.HandleFunc("/djsave", func(w http.ResponseWriter, r *http.Request) {
-		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		if !isAdmin(r) {
+			http.Error(w, "auth", 403)
+			return
+		}
 		if r.Method != "POST" {
 			http.Error(w, "POST only", 405)
 			return
@@ -772,7 +789,10 @@ func main() {
 		jsonOut(w, map[string]interface{}{"ok": err == nil})
 	})
 	mux.HandleFunc("/funnysave", func(w http.ResponseWriter, r *http.Request) {
-		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		if !isAdmin(r) {
+			http.Error(w, "auth", 403)
+			return
+		}
 		if r.Method != "POST" {
 			http.Error(w, "POST only", 405)
 			return
@@ -812,12 +832,18 @@ func main() {
 	mux.HandleFunc("/resolve", handleResolve)
 	mux.HandleFunc("/oembed", handleOembed)
 	mux.HandleFunc("/save", func(w http.ResponseWriter, r *http.Request) {
-		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		if !isAdmin(r) {
+			http.Error(w, "auth", 403)
+			return
+		}
 		handleSave(w, r)
 	})
 	mux.HandleFunc("/huediscover", handleHueDiscover)
 	mux.HandleFunc("/hue", func(w http.ResponseWriter, r *http.Request) {
-		if !isAdmin(r) { http.Error(w, "auth", 403); return }
+		if !isAdmin(r) {
+			http.Error(w, "auth", 403)
+			return
+		}
 		handleHue(w, r)
 	})
 	dirList := func(sub string, exts []string) []string {
