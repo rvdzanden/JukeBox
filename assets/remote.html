@@ -161,6 +161,8 @@ var CFGSPEC=[
  {k:'marq',t:'Scrolltekst',d:'Doorlopende feesttekst bovenin.',type:'bool',
    extra:[{k:'marqTxt',t:'Tekst',type:'text',ph:'FEESTJE!!! 🎉'},
           {k:'marqSpd',t:'Snelheid',type:'sel',opts:[[30,'Langzaam'],[18,'Normaal'],[10,'Snel']]}]},
+ {act:'lyrearlier',t:'🎤 Tekst 0,5 s eerder',d:'Meezingtekst komt te laat bij dit nummer.'},
+ {act:'lyrlater',t:'🎤 Tekst 0,5 s later',d:'Meezingtekst komt te vroeg bij dit nummer.'},
  {k:'selfieFloat',t:'📸 Zwevende selfies',type:'sel',opts:[['uit','Uit'],['soms','Soms'],['vaak','Vaak']]},
  {k:'lyrics',t:'🎤 Meezingteksten',d:'Songtekst onderin beeld, gelijk met de muziek (karaoke).',type:'bool',
    extra:[{k:'lyricsOffset',t:'Tekst eerder/later (ms)',type:'rng',min:-3000,max:3000,step:100,unit:' ms'}]},

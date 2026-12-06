@@ -42,6 +42,7 @@ type aiNaam struct {
 	Jaar          string     `json:"jaar,omitempty"`
 	Weetjes       []aiWeetje `json:"weetjes,omitempty"`
 	Quiz          []aiQuiz   `json:"quiz,omitempty"`
+	TekstOffset   int        `json:"tekstOffset,omitempty"` // correctie meezingtekst (ms, + = later)
 	Gecontroleerd string     `json:"gecontroleerd"`
 }
 
@@ -83,12 +84,34 @@ func handleAiNames(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var req struct {
-			Wis      string `json:"wis"`
-			WisAlles bool   `json:"wisAlles"`
+			Wis         string `json:"wis"`
+			WisAlles    bool   `json:"wisAlles"`
+			Key         string `json:"key"`
+			TekstOffset *int   `json:"tekstOffset"`
 		}
 		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<14))
 		json.Unmarshal(b, &req)
 		namenMu.Lock()
+		if req.Key != "" && req.TekstOffset != nil { // correctie van de meezingtekst voor één nummer
+			o := *req.TekstOffset
+			if o > 15000 {
+				o = 15000
+			} else if o < -15000 {
+				o = -15000
+			}
+			e := namen[req.Key]
+			if e == nil {
+				e = &aiNaam{}
+				namen[req.Key] = e
+			}
+			e.TekstOffset = o
+			saveNamenLocked()
+			cp := *e
+			namenMu.Unlock()
+			aiBroadcast(mustJSON(map[string]interface{}{"type": "aidj", "action": "names", "key": req.Key, "naam": cp}))
+			jsonOut(w, map[string]any{"ok": true, "tekstOffset": o})
+			return
+		}
 		if req.WisAlles {
 			namen = map[string]*aiNaam{}
 		} else if req.Wis != "" {
