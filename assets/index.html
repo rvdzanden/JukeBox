@@ -39,6 +39,9 @@
  50%{transform:translateX(-52vw) translateY(-30px) rotate(8deg)}
  94%{opacity:1}
  100%{transform:translateX(-108vw) translateY(10px) rotate(-6deg);opacity:0}}
+/* zwevende selfies als polaroid */
+.selfiefig .pol{background:#fff;padding:.5vmin .5vmin 2.2vmin;border-radius:.5vmin;box-shadow:0 1vmin 3vmin rgba(0,0,0,.55)}
+.selfiefig img{display:block;object-fit:cover;border-radius:.2vmin}
 /* big title banner */
 #banner{position:absolute;top:9%;left:0;right:0;z-index:27;text-align:center;pointer-events:none;opacity:0;transition:opacity 1.4s ease}
 #banner.show{opacity:1}
@@ -564,6 +567,13 @@ body.lyron #stagetitle{opacity:0!important}
           <div class="extra dep"><span class="k">Grootte</span><input type="range" id="sLyrSize" min="60" max="180" step="10" style="flex:1"><span id="sLyrSizeVal" style="font-size:12px;color:var(--dim);width:96px;text-align:right"></span></div>
           <div class="extra dep"><span class="k">Tekst eerder/later</span><input type="range" id="sLyrOff" min="-3000" max="3000" step="100" style="flex:1"><span id="sLyrOffVal" style="font-size:12px;color:var(--dim);width:96px;text-align:right"></span></div>
           <div class="extra dep"><span id="sLyrStat" style="font-size:12.5px;color:var(--dim)"></span></div>
+        </div>
+        <div class="set wide">
+          <div class="lbl"><b>📸 Zwevende selfies</b></div>
+          <div class="desc">Selfies die gasten via de verzoekpagina insturen, zweven af en toe als polaroid door het beeld (net als de GIF's, ook zonder funny mode). Een net ingestuurde selfie komt meteen een keer langs.</div>
+          <div class="extra"><span class="k">Hoe vaak</span><select id="sSelfieFloat"><option value="uit">Uit</option><option value="soms">Soms (± elke 45 s)</option><option value="vaak">Vaak (± elke 20 s)</option></select>
+            <span class="k" style="min-width:0">Formaat</span><input type="range" id="sSelfieSize" min="60" max="180" step="10" style="flex:1"><span id="sSelfieSizeVal" style="font-size:12px;color:var(--dim);width:60px;text-align:right"></span></div>
+          <div class="extra"><button class="btn" id="sSelfieTest" style="padding:8px 12px;font-size:13px">📸 Laat er nu een langs zweven</button><span id="sSelfieStat" style="font-size:12.5px;color:var(--dim)"></span></div>
         </div>
         <div class="set wide">
           <div class="lbl"><b>😜 Funny mode</b><label class="sw"><input type="checkbox" id="sFun"><i></i></label></div>
@@ -1663,7 +1673,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}if(hueBeatT){clearInterval(hueBeatT);hueBeatT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,beatOffsetMs:0,hueLatencyMs:120,aiDj:false,aiDjModel:'haiku',aiDjEvery:1,aiDjMode:'ordenen',aiDjBrief:'',aiDjNamen:true,aiDjWeetjes:'uit',lyrics:false,lyricsSize:100,lyricsOffset:0,jingles:'uit',djName:'',jingleFx:'radio',jingleSfx:true,avondPlan:false,syncOffsetMs:0,quiz:'uit',quizPos:'onder',quizDuur:30,avondStart:'20:00',avondPiek:'23:00',avondEind:'01:00',afsluiter:'',audioServer:false,cfgTab:'algemeen'};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,beatOffsetMs:0,hueLatencyMs:120,aiDj:false,aiDjModel:'haiku',aiDjEvery:1,aiDjMode:'ordenen',aiDjBrief:'',aiDjNamen:true,aiDjWeetjes:'uit',lyrics:false,lyricsSize:100,lyricsOffset:0,jingles:'uit',djName:'',jingleFx:'radio',jingleSfx:true,avondPlan:false,syncOffsetMs:0,selfieFloat:'uit',selfieSize:100,quiz:'uit',quizPos:'onder',quizDuur:30,avondStart:'20:00',avondPiek:'23:00',avondEind:'01:00',afsluiter:'',audioServer:false,cfgTab:'algemeen'};
 var CFG={};
 // Instellingen staan in settings.json naast de exe (bron van waarheid); localStorage
 // is alleen nog een reservekopie. Eerste start met de nieuwe versie: de oude
@@ -1692,7 +1702,7 @@ var cfgStateT=null;
 var SHOWKEYS=['fun','cat','hueOn','marq','guestMsg','qrShow','banner','bannerSec','marqTxt','marqSpd',
   'funSize','funGifPct','catSize','catStage','fotoShow','milk','plugVis','plugOff','stageGifSize','partyName','cc',
   'reqAuto','requests','fade','fadeSec','autohide','toasts','hueMode','hueTempo','hueBri','hueFlash',
-  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djFx','djIntonation','djEngine','mp3Norm','beatOffsetMs','audioServer','lyrics','lyricsSize','lyricsOffset','aiDj','aiDjMode','aiDjWeetjes','jingles','syncOffsetMs','quiz','quizPos','quizDuur'];
+  'guestPhoto','reactions','skipVote','skipVoteNum','autoDJ','noRepeat','pubUrl','adminMode','dj','djChat','djRate','djFx','djIntonation','djEngine','mp3Norm','beatOffsetMs','audioServer','lyrics','lyricsSize','lyricsOffset','aiDj','aiDjMode','aiDjWeetjes','jingles','syncOffsetMs','quiz','quizPos','quizDuur','selfieFloat','selfieSize'];
 function sendCfgState(){
   if(IS_DISPLAY)return;
   var o={};SHOWKEYS.forEach(function(k){o[k]=CFG[k];});
@@ -1773,6 +1783,38 @@ function funSpawnFig(){
   main.appendChild(el);
   setTimeout(function(){el.remove();},dur*1000+500);
 }
+/* ---------- zwevende selfies ---------- */
+var selfieRecent=[];
+function selfieList(){return FOTOS.filter(function(p){return /^selfies\//i.test(p);});}
+function spawnSelfie(path){
+  if(adminOn())return false;
+  var all=selfieList(); if(!path){
+    if(!all.length)return false;
+    // nieuwste selfies iets vaker, en niet steeds dezelfde
+    var pool=all.filter(function(p){return selfieRecent.indexOf(p)<0;}); if(!pool.length)pool=all;
+    var newest=pool.slice(-8); path=(Math.random()<0.5&&newest.length)?newest[Math.floor(Math.random()*newest.length)]:pool[Math.floor(Math.random()*pool.length)];
+  }
+  selfieRecent.push(path);if(selfieRecent.length>Math.min(6,Math.max(1,all.length-1)))selfieRecent.shift();
+  var main=document.getElementById('main');
+  var el=document.createElement('div');el.className='fig selfiefig';
+  var pol=document.createElement('div');pol.className='pol';pol.style.transform='rotate('+(Math.random()*12-6).toFixed(1)+'deg)';
+  var img=document.createElement('img');
+  var h=Math.round(22*((CFG.selfieSize||100)/100)*(0.85+Math.random()*0.3));
+  img.style.height=h+'vmin';img.style.maxWidth=Math.round(h*1.4)+'vmin';
+  img.onerror=function(){el.remove();};
+  img.src=encodeURI(path);
+  pol.appendChild(img);el.appendChild(pol);
+  el.style.left='100%';el.style.top=(10+Math.random()*50)+'%';
+  var dur=13+Math.random()*7;   // rustiger dan de gifjes, zodat je mensen herkent
+  el.style.animationDuration=dur+'s';
+  main.appendChild(el);
+  setTimeout(function(){el.remove();},dur*1000+500);
+  return true;
+}
+setInterval(function(){
+  var m=CFG.selfieFloat||'uit'; if(m==='uit'||adminOn())return;
+  if(Math.random()<(m==='vaak'?0.25:0.11))spawnSelfie();
+},5000);
 function funStart(){
   funStop();
   if(adminOn()||!CFG.fun)return;
@@ -1783,7 +1825,7 @@ function funStart(){
 }
 function funStop(){
   clearInterval(funTxtT);clearInterval(funFigT);funTxtT=funFigT=null;
-  document.querySelectorAll('.fig').forEach(function(e){e.remove();});
+  document.querySelectorAll('.fig:not(.selfiefig)').forEach(function(e){e.remove();});   // zwevende selfies laten we doorvliegen
 }
 // Scrolltekst: loopt in een constant, rustig tempo door (los van de beat). Een nieuwe
 // funny-tekst komt pas als de vorige helemaal uit beeld is, en zolang er niets
@@ -1855,6 +1897,13 @@ function bindCfgUI(){
   f('sBannerSec').onchange=function(){var v=parseInt(this.value)||20;CFG.bannerSec=Math.min(120,Math.max(3,v));this.value=CFG.bannerSec;saveCfg();};
   f('sMarq').onchange=function(){CFG.marq=this.checked;saveCfg();applyCfg();};
   f('sFun').checked=CFG.fun;
+  f('sSelfieFloat').value=CFG.selfieFloat||'uit';f('sSelfieFloat').onchange=function(){CFG.selfieFloat=this.value;saveCfg();};
+  f('sSelfieSize').value=CFG.selfieSize||100;f('sSelfieSizeVal').textContent=(CFG.selfieSize||100)+'%';
+  f('sSelfieSize').oninput=function(){CFG.selfieSize=parseInt(this.value)||100;f('sSelfieSizeVal').textContent=CFG.selfieSize+'%';saveCfg();};
+  f('sSelfieTest').onclick=function(){
+    var n=selfieList().length;if(!n){toast('📸 Nog geen selfies ingestuurd');return;}
+    fetch('cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'cmd',action:'selfiefloat'})}).catch(function(){});
+    if(adminOn())toast('📸 Selfie zweeft op de beamer');};
   f('sFun').onchange=function(){CFG.fun=this.checked;saveCfg();funStart();applyCfg();toast(CFG.fun?'Funny mode aan 😜':'Funny mode uit');};
   f('sLyrics').checked=!!CFG.lyrics;f('sLyrics').onchange=function(){CFG.lyrics=this.checked;saveCfg();lyrUpdate(true);cfgDimDeps();toast(CFG.lyrics?'🎤 Meezingteksten aan':'Meezingteksten uit');};
   f('sLyrSize').value=CFG.lyricsSize||100;f('sLyrSizeVal').textContent=(CFG.lyricsSize||100)+'%';
@@ -3724,6 +3773,7 @@ function startBus(){
       if(m.action==='prefetch'){if(!IS_DISPLAY){prefetchAll();toast('Alle video\'s worden opgezocht…');}return;}
       if(m.action==='resetplayed'){if(!IS_DISPLAY)resetPlayed();return;}
       if(m.action==='synctest'){if(IS_DISPLAY)syncTestRun(!!m.on);return;}
+      if(m.action==='selfiefloat'){spawnSelfie();return;}
       if(m.action==='funnyreload'){var ta=document.getElementById('sFunList');if(ta)ta.value='';loadFunny();return;}
       if(IS_DISPLAY&&(m.action==='next'||m.action==='prev'||m.action==='playid'||m.action==='shuffle'))return;
       if(m.action==='next')next();
@@ -3766,7 +3816,7 @@ function startBus(){
       }
       if(m.type==='aidj'){aiHandle(m);return;}
       if(m.type==='quiz'){quizMsg(m);return;}
-      if(m.type==='newphoto'){loadFotos();if(!adminOn()&&m.file)showSelfiePop(m.file);return;}
+      if(m.type==='newphoto'){loadFotos();if(!adminOn()&&m.file){showSelfiePop(m.file);if((CFG.selfieFloat||'uit')!=='uit'){var nf=m.file;setTimeout(function(){spawnSelfie(nf);},9000);}}return;}
       if(m.type==='reaction'&&m.emoji){reactCount++;if(!IS_DISPLAY){moodCur().reacties++;MOOD.reactTimes.push(Date.now());}try{updateDash();}catch(e){}spawnReaction(String(m.emoji).slice(0,4));return;}
       if(m.type==='reqboard'){handleBoard(m.board);return;}
       if(m.type==='cmd'&&m.action==='confetti'){confettiBurst();return;}
