@@ -36,6 +36,43 @@ gen_lock = threading.Lock()
 latent_cache = {}  # pad+mtime -> (gpt_cond_latent, speaker_embedding)
 
 
+# spraakherkenning (Whisper) om meezingteksten gelijk te zetten; pas geladen bij het eerste verzoek
+stt = {"model": None, "lock": threading.Lock(), "error": ""}
+STT_MODEL = os.environ.get("JUKEBOX_WHISPER", "small")
+
+
+def stt_transcribe(wav, lang):
+    import numpy as np
+    try:
+        import whisper
+    except ImportError:
+        raise RuntimeError("Whisper is niet geïnstalleerd (installeer-whisper.bat)")
+    with stt["lock"]:
+        if stt["model"] is None:
+            import torch
+            dev = "cuda" if torch.cuda.is_available() else "cpu"
+            t0 = time.time()
+            stt["model"] = whisper.load_model(STT_MODEL, device=dev, download_root=os.path.join(HERE, "model", "whisper"))
+            stt["dev"] = dev
+            log("Whisper '%s' geladen op %s in %.1fs" % (STT_MODEL, dev, time.time() - t0))
+        with wave.open(io.BytesIO(wav)) as w:
+            if w.getframerate() != 16000 or w.getnchannels() != 1 or w.getsampwidth() != 2:
+                raise RuntimeError("verwacht 16 kHz mono 16-bit")
+            audio = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+        t0 = time.time()
+        with gen_lock:   # niet tegelijk met XTTS op de videokaart
+            res = stt["model"].transcribe(audio, word_timestamps=True, condition_on_previous_text=False,
+                                          temperature=0.0, fp16=(stt["dev"] == "cuda"), language=lang or None,
+                                          no_speech_threshold=0.5, verbose=None)
+        words = []
+        for seg in res.get("segments", []):
+            for x in seg.get("words", []) or []:
+                words.append({"w": x["word"].strip(), "s": round(float(x["start"]), 2), "e": round(float(x["end"]), 2),
+                              "p": round(float(x.get("probability", 0)), 2)})
+        log("stt %.2fs  [%s] %d woorden: %s" % (time.time() - t0, res.get("language"), len(words), res.get("text", "")[:80]))
+        return {"lang": res.get("language"), "words": words}
+
+
 def log(*a):
     print(time.strftime("[%H:%M:%S]"), *a, flush=True)
 
@@ -174,11 +211,27 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/health"):
             out = dict(state)
             out["custom"] = list_custom()
+            try:
+                import importlib.util as iu
+                out["whisper"] = bool(iu.find_spec("whisper"))
+            except Exception:
+                out["whisper"] = False
             self._json(200, out)
         else:
             self._json(404, {"error": "not found"})
 
     def do_POST(self):
+        if self.path.startswith("/stt"):
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                wav = self.rfile.read(min(n, 8 * 1024 * 1024))
+                lang = ""
+                if "lang=" in self.path:
+                    lang = self.path.split("lang=", 1)[1].split("&")[0][:5]
+                return self._json(200, stt_transcribe(wav, lang))
+            except Exception as e:
+                traceback.print_exc()
+                return self._json(200, {"error": str(e), "words": []})
         if not self.path.startswith("/tts"):
             return self._json(404, {"error": "not found"})
         if not state["ok"]:

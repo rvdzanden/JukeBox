@@ -146,7 +146,9 @@ func loopbackOnce(cb func(BeatState)) {
 		}
 		acc.ReleaseBuffer(frames)
 		if len(mono) > 0 {
-			tr.Process(mono, time.Now())
+			now := time.Now()
+			tr.Process(mono, now)
+			ringPush(mono, float64(wfx.NSamplesPerSec), now)
 		}
 	}
 }

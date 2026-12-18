@@ -47,6 +47,7 @@ func startLoopbackEnergy(cb func(BeatState)) {
 			due := start.Add(time.Duration(float64(i+chunk) / sr * float64(time.Second)))
 			time.Sleep(time.Until(due))
 			tr.Process(buf, time.Now())
+			ringPush(buf, sr, time.Now())
 			if time.Since(lastCb) >= 33*time.Millisecond {
 				lastCb = time.Now()
 				cb(tr.State())

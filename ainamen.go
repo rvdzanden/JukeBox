@@ -43,6 +43,7 @@ type aiNaam struct {
 	Weetjes       []aiWeetje `json:"weetjes,omitempty"`
 	Quiz          []aiQuiz   `json:"quiz,omitempty"`
 	TekstOffset   int        `json:"tekstOffset,omitempty"` // correctie meezingtekst (ms, + = later)
+	TekstAuto     bool       `json:"tekstAuto,omitempty"`   // automatisch gemeten (Whisper)
 	Gecontroleerd string     `json:"gecontroleerd"`
 }
 
@@ -88,6 +89,7 @@ func handleAiNames(w http.ResponseWriter, r *http.Request) {
 			WisAlles    bool   `json:"wisAlles"`
 			Key         string `json:"key"`
 			TekstOffset *int   `json:"tekstOffset"`
+			TekstAuto   *bool  `json:"tekstAuto"`
 		}
 		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<14))
 		json.Unmarshal(b, &req)
@@ -105,6 +107,9 @@ func handleAiNames(w http.ResponseWriter, r *http.Request) {
 				namen[req.Key] = e
 			}
 			e.TekstOffset = o
+			if req.TekstAuto != nil {
+				e.TekstAuto = *req.TekstAuto
+			}
 			saveNamenLocked()
 			cp := *e
 			namenMu.Unlock()

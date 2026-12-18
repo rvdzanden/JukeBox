@@ -743,6 +743,7 @@ func main() {
 	mux.HandleFunc("/lyrics", handleLyrics)
 	registerQuiz(mux)
 	registerLogboek(mux)
+	registerLyricSync(mux)
 	mux.HandleFunc("/mcp", handleMCP)
 	mux.HandleFunc("/funnylist", func(w http.ResponseWriter, r *http.Request) {
 		out := []string{}

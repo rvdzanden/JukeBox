@@ -32,10 +32,13 @@ var embXttsInstall []byte
 //go:embed xtts/start-xtts.bat
 var embXttsStart []byte
 
+//go:embed xtts/installeer-whisper.bat
+var embWhisperInstall []byte
+
 //go:embed "xtts/LEES MIJ.txt"
 var embXttsReadme []byte
 
-const xttsURL = "http://127.0.0.1:8020"
+var xttsURL = "http://127.0.0.1:8020"
 
 var (
 	xttsMu      sync.Mutex
@@ -58,6 +61,7 @@ func bootstrapXtts() {
 	d := xttsDir()
 	os.MkdirAll(filepath.Join(d, "stemmen"), 0755)
 	writeIfChanged(filepath.Join(d, "xtts_server.py"), embXttsServer)
+	writeIfChanged(filepath.Join(d, "installeer-whisper.bat"), embWhisperInstall)
 	writeIfChanged(filepath.Join(d, "installeer-xtts.bat"), embXttsInstall)
 	writeIfChanged(filepath.Join(d, "start-xtts.bat"), embXttsStart)
 	writeIfChanged(filepath.Join(d, "LEES MIJ.txt"), embXttsReadme)
@@ -130,6 +134,7 @@ type xttsHealth struct {
 	Device   string   `json:"device"`
 	Speakers []string `json:"speakers"`
 	Custom   []string `json:"custom"`
+	Whisper  *bool    `json:"whisper"` // nil = oude server zonder spraakherkenning
 }
 
 func xttsGetHealth(timeout time.Duration) (*xttsHealth, error) {

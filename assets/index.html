@@ -19,14 +19,16 @@
 .btn:hover{border-color:var(--accent)}
 .hidden{opacity:0;pointer-events:none}
 /* marquee */
+/* Alles hier beweegt alleen met transform: dat doet de videokaart zelf, los van de rest
+   van de pagina. (Vroeger draaide er ook een kleurfilter over de hele balk en had elke
+   letter een dubbele gloed; dat moest elk beeldje opnieuw getekend worden -> schokjes.) */
 #marquee{position:absolute;top:0;left:0;right:0;z-index:26;overflow:hidden;pointer-events:none;
- background:linear-gradient(to bottom,rgba(0,0,0,.55),rgba(0,0,0,0));padding:12px 0 30px;display:none;
- animation:mqhue 9s linear infinite}
+ background:linear-gradient(to bottom,rgba(0,0,0,.55),rgba(0,0,0,0));padding:12px 0 30px;display:none;contain:layout paint}
 #marquee .inner{display:inline-block;white-space:nowrap;font-weight:900;letter-spacing:2px;
- font-size:clamp(22px,4vw,44px);animation:scrolltxt linear infinite;
- text-shadow:0 2px 14px rgba(0,0,0,.65),0 0 26px rgba(255,45,120,.3)}
+ font-size:clamp(22px,4vw,44px);animation:scrolltxt linear infinite;will-change:transform;
+ text-shadow:0 2px 6px rgba(0,0,0,.75)}
 #marqwave{display:inline-block}
-.mq{display:inline-block;white-space:pre;animation:mqwave 1.6s ease-in-out infinite}
+.mq{display:inline-block;white-space:pre;animation:mqwave 1.6s ease-in-out infinite;will-change:transform}
 @keyframes mqwave{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-9px) rotate(2.5deg)}}
 @keyframes mqhue{to{filter:hue-rotate(360deg)}}
 @keyframes scrolltxt{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
@@ -472,7 +474,7 @@ body.lyron #stagetitle{opacity:0!important}
           </div>
           <div class="nx" id="dStats" style="margin-top:10px;color:var(--dim)"></div>
           <div class="nx" id="dLyr" style="margin-top:8px;display:none;align-items:center;gap:8px"><span class="lt"></span>
-            <button class="lyb" data-d="-500" title="Tekst komt te laat: eerder tonen (toets [)">⏪ eerder</button><button class="lyb" data-d="500" title="Tekst komt te vroeg: later tonen (toets ])">later ⏩</button><button class="lyb" data-d="0" title="Correctie voor dit nummer wissen">↺</button></div>
+            <button class="lyb" data-d="-500" title="Tekst komt te laat: eerder tonen (toets [)">⏪ eerder</button><button class="lyb" data-d="500" title="Tekst komt te vroeg: later tonen (toets ])">later ⏩</button><button class="lyb" data-d="0" title="Correctie voor dit nummer wissen">↺</button><button class="lyb" id="dLyrMeet" title="Whisper opnieuw laten meeluisteren">🎧 meten</button></div>
         </div>
       </div>
       <div id="dashreq"></div>
@@ -588,6 +590,8 @@ body.lyron #stagetitle{opacity:0!important}
           <div class="desc">De songtekst verschijnt onderin beeld, gelijk met de muziek, als karaoke. Teksten komen van LRCLIB (gratis) en worden bewaard in de map “teksten-cache”. Alleen als de lengte van de tekst klopt met wat er speelt, anders liever niets dan een scheve tekst. Niet bij Spotify.</div>
           <div class="extra dep"><span class="k">Grootte</span><input type="range" id="sLyrSize" min="60" max="180" step="10" style="flex:1"><span id="sLyrSizeVal" style="font-size:12px;color:var(--dim);width:96px;text-align:right"></span></div>
           <div class="extra dep"><span class="k">Tekst eerder/later</span><input type="range" id="sLyrOff" min="-3000" max="3000" step="100" style="flex:1"><span id="sLyrOffVal" style="font-size:12px;color:var(--dim);width:96px;text-align:right"></span></div>
+          <div class="extra dep"><span class="k">Automatisch gelijkzetten</span><label class="sw"><input type="checkbox" id="sLyrAuto"><i></i></label>
+            <span class="desc" style="margin:0">Whisper (spraakherkenning op je videokaart) luistert ±30 s mee en zet de tekst per nummer gelijk met de zang; dat wordt onthouden. Werkt met audio-bron "systeem-audio" en XTTS + Whisper geïnstalleerd.</span></div>
           <div class="extra dep"><span id="sLyrStat" style="font-size:12.5px;color:var(--dim)"></span></div>
         </div>
         <div class="set wide">
@@ -1695,7 +1699,7 @@ function importM3u(file){
 function hueStop(){if(hueT){clearInterval(hueT);hueT=null;}if(hueBeatT){clearInterval(hueBeatT);hueBeatT=null;}}
 
 /* ---------- settings ---------- */
-var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,beatOffsetMs:0,hueLatencyMs:120,aiDj:false,aiDjModel:'haiku',aiDjEvery:1,aiDjMode:'ordenen',aiDjBrief:'',aiDjNamen:true,aiDjWeetjes:'uit',lyrics:false,lyricsSize:100,lyricsOffset:0,jingles:'uit',djName:'',jingleFx:'radio',jingleSfx:true,avondPlan:false,syncOffsetMs:0,selfieFloat:'uit',selfieSize:100,quiz:'uit',quizPos:'onder',quizDuur:30,avondStart:'20:00',avondPiek:'23:00',avondEind:'01:00',afsluiter:'',audioServer:false,cfgTab:'algemeen'};
+var DEFAULTS={banner:true,bannerSec:20,marq:false,marqTxt:'FEESTJE!!! 🎉 Proficiat {naam}! 🎉',marqSpd:18,cc:false,autohide:true,toasts:true,hueOn:false,hueIp:'',hueUser:'',hueLights:[],hueMode:'cycle',hueTempo:1000,hueBri:200,hueFlash:true,fun:false,funSize:100,funGifPct:45,partyName:'',cat:false,catSize:100,catStage:false,fotoShow:false,milk:false,plugVis:true,plugOff:[],stageGifSize:72,requests:false,guestMsg:false,qrShow:false,reqAuto:false,fade:false,fadeSec:3,lanIp:'',guestPhoto:false,reactions:false,skipVote:false,skipVoteNum:3,autoDJ:false,noRepeat:true,pubUrl:'',adminMode:true,dj:false,djChat:35,djRate:1,djVoicePiper:'',djVoicePiperEn:'',djSpeaker:0,djTitleLang:'auto',djDuckLevel:0.12,djIntonation:'lively',djPause:0.25,djFx:'radio',djVol:1,djClean:true,djEngine:'piper',xttsSpeaker:'',xttsTemp:0.75,mp3Norm:true,mp3Target:-14,beatOffsetMs:0,hueLatencyMs:120,aiDj:false,aiDjModel:'haiku',aiDjEvery:1,aiDjMode:'ordenen',aiDjBrief:'',aiDjNamen:true,aiDjWeetjes:'uit',lyrics:false,lyricsSize:100,lyricsOffset:0,lyricsAuto:true,jingles:'uit',djName:'',jingleFx:'radio',jingleSfx:true,avondPlan:false,syncOffsetMs:0,selfieFloat:'uit',selfieSize:100,quiz:'uit',quizPos:'onder',quizDuur:30,avondStart:'20:00',avondPiek:'23:00',avondEind:'01:00',afsluiter:'',audioServer:false,cfgTab:'algemeen'};
 var CFG={};
 // Instellingen staan in settings.json naast de exe (bron van waarheid); localStorage
 // is alleen nog een reservekopie. Eerste start met de nieuwe versie: de oude
@@ -1928,6 +1932,7 @@ function bindCfgUI(){
     if(adminOn())toast('📸 Selfie zweeft op de beamer');};
   f('sFun').onchange=function(){CFG.fun=this.checked;saveCfg();funStart();applyCfg();toast(CFG.fun?'Funny mode aan 😜':'Funny mode uit');};
   f('sLyrics').checked=!!CFG.lyrics;f('sLyrics').onchange=function(){CFG.lyrics=this.checked;saveCfg();lyrUpdate(true);cfgDimDeps();toast(CFG.lyrics?'🎤 Meezingteksten aan':'Meezingteksten uit');};
+  f('sLyrAuto').checked=CFG.lyricsAuto!==false;f('sLyrAuto').onchange=function(){CFG.lyricsAuto=this.checked;saveCfg();};
   f('sLyrSize').value=CFG.lyricsSize||100;f('sLyrSizeVal').textContent=(CFG.lyricsSize||100)+'%';
   f('sLyrSize').oninput=function(){CFG.lyricsSize=parseInt(this.value);f('sLyrSizeVal').textContent=CFG.lyricsSize+'%';saveCfg();lyrUpdate(true);};
   var lyrOffLbl=function(v){v=parseInt(v)||0;return v===0?'precies':(v>0?(v/1000).toFixed(1)+' s later':(-v/1000).toFixed(1)+' s eerder');};
@@ -3899,7 +3904,8 @@ if(!IS_DISPLAY){
   if(g('dPrev'))g('dPrev').onclick=prev;
   if(g('dNext'))g('dNext').onclick=next;
   if(g('dPlay'))g('dPlay').onclick=togglePlay;
-  document.querySelectorAll('#dLyr .lyb').forEach(function(b){b.onclick=function(){lyrNudge(parseInt(b.dataset.d,10));};});
+  document.querySelectorAll('#dLyr .lyb[data-d]').forEach(function(b){b.onclick=function(){lyrNudge(parseInt(b.dataset.d,10));};});
+  if(g('dLyrMeet'))g('dLyrMeet').onclick=lyrRemeasure;
   // ▶/⏸ altijd volgens wat er echt gebeurt (ook na bediening via de telefoon)
   setInterval(function(){
     var t=TRACKS[idx]||{},ty=t.type||'yt',on=false;
@@ -4014,7 +4020,7 @@ function lyrStat(){
 }
 function lyrLoad(t,dur){
   var n=djTrackNames(t), key=trackKey(t)+'|'+Math.round(dur);
-  LYR={key:key,lines:[],state:'loading',reason:'',asked:Date.now()};lyrStat();
+  LYR={key:key,lines:[],state:'loading',reason:'',asked:Date.now(),autoTries:0,autoNextAt:0,autoMsg:''};lyrStat();
   fetch('lyrics?artist='+encodeURIComponent(n.artiest||'')+'&title='+encodeURIComponent(n.titel||'')+'&dur='+dur.toFixed(1))
     .then(function(r){return r.json();}).then(function(j){
       if(LYR.key!==key)return;
@@ -4028,13 +4034,52 @@ var lyrShown='',lyrNext='',lyrOn=false;
 function lyrSyl(t){var m=String(t).toLowerCase().match(/[aeiouyàáâäèéêëìíîïòóôöùúûü]+/g);return Math.max(1,m?m.length:1);}
 // correctie van de meezingtekst voor dit ene nummer (ms, + = tekst later), bewaard in namen.json
 function lyrTrackOffset(t){var nm=NAMES[trackKey(t)];return (nm&&nm.tekstOffset)||0;}
+function lyrSaveOffset(key,nv,auto){
+  NAMES[key]=NAMES[key]||{};NAMES[key].tekstOffset=nv;if(auto!=null)NAMES[key].tekstAuto=auto;
+  var body={key:key,tekstOffset:nv};if(auto!=null)body.tekstAuto=auto;
+  fetch('aidj/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(function(){});
+}
 function lyrNudge(delta){
   var t=TRACKS[idx];if(!t||IS_DISPLAY)return;var key=trackKey(t);if(!key)return;
   var nv=delta===0?0:lyrTrackOffset(t)+delta;
-  NAMES[key]=NAMES[key]||{};NAMES[key].tekstOffset=nv;
-  fetch('aidj/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,tekstOffset:nv})}).catch(function(){});
+  lyrSaveOffset(key,nv,delta===0?false:null);   // ↺ wist ook de automatische meting
+  if(delta===0){LYR.autoTries=0;LYR.autoMsg='';}
   toast('🎤 Tekst bij dit nummer: '+(nv===0?'geen correctie':(Math.abs(nv)/1000).toFixed(1).replace('.',',')+' s '+(nv>0?'later':'eerder')));
   lyrDashUI();
+}
+/* --- automatisch gelijkzetten: Whisper luistert ±30 s mee (alleen op de speler-pc) --- */
+function lyrAutoCheck(t,tm){
+  if(IS_DISPLAY||!CFG.lyricsAuto||!partyStarted||LYR.state!=='ok'||LYR.aligning||!tm.playing)return;
+  var key=trackKey(t), nm=NAMES[key]||{};
+  if(nm.tekstAuto)return;                                   // al gemeten
+  if(nm.tekstOffset&&!LYR.autoForce)return;                 // zelf al bijgesteld: daar blijven we af
+  if((LYR.autoTries||0)>=2||tm.pos<(LYR.autoNextAt||0)||tm.pos>tm.dur-8)return;
+  var L=LYR.lines.filter(function(l){return l.x&&l.t>tm.pos-32&&l.t<tm.pos-1;});
+  if(L.length<3||tm.pos<20){return;}
+  LYR.aligning=true;LYR.autoTries=(LYR.autoTries||0)+1;LYR.autoMsg='🎧 meten…';
+  var myKey=LYR.key;
+  fetch('lyrics/align',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({lines:LYR.lines.filter(function(l){return l.x&&l.t>tm.pos-45&&l.t<tm.pos+2;}),pos:tm.pos,at:serverNow()})})
+    .then(function(r){return r.json();}).then(function(j){
+      LYR.aligning=false;if(LYR.key!==myKey)return;
+      if(j&&j.ok){
+        var o=Math.round(j.offset/50)*50;if(Math.abs(o)<150)o=0;
+        lyrSaveOffset(key,o,true);LYR.autoForce=false;
+        LYR.autoMsg='automatisch gelijkgezet';
+        toast('🎤 Meezingtekst automatisch gelijkgezet'+(o?' ('+(o>0?'+':'−')+(Math.abs(o)/1000).toFixed(1).replace('.',',')+' s)':' (liep al goed)'));
+        jlog('🎤 tekst automatisch gelijkgezet: '+o+' ms ('+j.matches+' van '+j.tried+' regels herkend, '+(j.lang||'?')+')');
+      } else {
+        var why=(j&&j.reason)||'mislukt';
+        LYR.autoNextAt=tm.pos+35;LYR.autoMsg=LYR.autoTries>=2?'automatisch meten lukte niet ('+why+')':'opnieuw meten straks';
+        if(LYR.autoTries>=2)jlog('🎤 automatisch gelijkzetten lukte niet: '+why);
+      }
+    }).catch(function(){LYR.aligning=false;LYR.autoNextAt=tm.pos+35;});
+}
+function lyrRemeasure(){
+  var t=TRACKS[idx];if(!t)return;var key=trackKey(t);
+  if(NAMES[key])NAMES[key].tekstAuto=false;
+  LYR.autoTries=0;LYR.autoNextAt=0;LYR.autoForce=true;LYR.autoMsg='meten bij de volgende regels…';
+  toast('🎧 Ik luister zo mee om de tekst gelijk te zetten');
 }
 function lyrDashUI(){
   var el=document.getElementById('dLyr');if(!el)return;
@@ -4042,7 +4087,9 @@ function lyrDashUI(){
   el.style.display='flex';
   var t=TRACKS[idx], o=t?lyrTrackOffset(t):0;
   var st=LYR.state==='ok'?'🎤 Meezingtekst loopt mee':LYR.state==='loading'?'🎤 Tekst zoeken…':'🎤 Geen passende tekst bij dit nummer';
+  var nm=t?NAMES[trackKey(t)]:null;
   var corr=o?' · correctie '+(o>0?'+':'−')+(Math.abs(o)/1000).toFixed(1).replace('.',',')+' s':'';
+  if(LYR.autoMsg)corr+=' · '+LYR.autoMsg;else if(nm&&nm.tekstAuto)corr+=' · automatisch gelijkgezet';
   var txt=el.querySelector('.lt'); if(txt)txt.textContent=st+corr;
   el.querySelectorAll('button').forEach(function(b){b.disabled=LYR.state!=='ok';b.style.opacity=LYR.state==='ok'?'':'.4';});
 }
@@ -4057,6 +4104,7 @@ function lyrUpdate(force){
   if(!trackKey(t)){hide();return;}
   if(LYR.key!==key){lyrLoad(t,tm.dur);hide();return;}
   if(LYR.state!=='ok'){hide();return;}
+  try{lyrAutoCheck(t,tm);}catch(e){}
   var pos=tm.pos-((CFG.lyricsOffset||0)+lyrTrackOffset(t))/1000, L=LYR.lines, i=-1;
   for(var k=0;k<L.length;k++){if(L[k].t<=pos)i=k;else break;}
   var cur=i>=0?L[i]:null, nx=L[i+1]||null;

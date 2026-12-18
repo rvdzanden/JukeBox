@@ -37,6 +37,7 @@ Gebouwd voor feestjes: zet de speler op een beamer of tv, bedien alles vanaf de 
 | 🎙️ Virtuele DJ | Spraak-DJ (Piper, offline) die nummers aankondigt, afkondigt en leuke dingen roept; praatgraagheid instelbaar (bewerkbaar dj.txt) |
 | 🤖 Claude als DJ | Claude (via je eigen Claude Code-inlog en -abonnement) bekijkt tijdens het feest de wachtrij, ordent of voegt nummers toe en schrijft per nummer een eigen aankondiging; alleen toegang tot de jukebox, verzoeknummers van gasten blijven beschermd |
 | 🎤 Meezingteksten | Songtekst onderin beeld, gelijk met de muziek (karaoke), via LRCLIB; alleen als de lengte klopt, bewaard in `teksten-cache` |
+| 🎧 Tekst automatisch gelijk | Whisper (spraakherkenning, lokaal op de videokaart, in de XTTS-omgeving) luistert ±30 s mee via het systeemgeluid en zet de meezingtekst per nummer gelijk met de zang; onthouden in namen.json. Installeren: `xtts\installeer-whisper.bat` |
 | 📻 Jingles | Af en toe een radiojingle in de DJ-stem (ook je eigen XTTS-stem) met radio-effect en geluidseffect; teksten onder `jingle:` in dj.txt |
 | 🌙 Opbouw van de avond | Claude volgt opwarmen → piek → afbouw → vaste afsluiter op de eindtijd, en weegt reacties en skip-stemmen per nummer mee |
 | 🧠 XTTS-v2 (GPU) | Optionele, veel natuurlijkere DJ-stem op je NVIDIA-videokaart; één stem voor Nederlands én Engels, eigen stem klonen kan; valt automatisch terug op Piper |
