@@ -18,9 +18,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 var piperMu sync.Mutex
@@ -367,6 +369,50 @@ func handleVoiceCacheClear(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	jsonOut(w, map[string]interface{}{"ok": true, "removed": n})
+}
+
+// pruneVoiceCache houdt de stem-cache klein: opnames ouder dan 30 dagen gaan weg,
+// en is het daarna nog meer dan 150 MB, dan de oudste eerst tot er 100 MB over is.
+// Weggegooide zinnen worden gewoon opnieuw ingesproken als ze nog eens nodig zijn.
+func pruneVoiceCache() (removed int, freed int64) {
+	files, _ := filepath.Glob(filepath.Join(piperDir(), "cache", "*.wav"))
+	type fe struct {
+		p  string
+		sz int64
+		t  time.Time
+	}
+	var all []fe
+	var total int64
+	old := time.Now().AddDate(0, 0, -30)
+	for _, f := range files {
+		fi, err := os.Stat(f)
+		if err != nil {
+			continue
+		}
+		if fi.ModTime().Before(old) {
+			if os.Remove(f) == nil {
+				removed++
+				freed += fi.Size()
+			}
+			continue
+		}
+		all = append(all, fe{f, fi.Size(), fi.ModTime()})
+		total += fi.Size()
+	}
+	if total > 150<<20 {
+		sort.Slice(all, func(i, j int) bool { return all[i].t.Before(all[j].t) })
+		for _, f := range all {
+			if total <= 100<<20 {
+				break
+			}
+			if os.Remove(f.p) == nil {
+				removed++
+				freed += f.sz
+				total -= f.sz
+			}
+		}
+	}
+	return
 }
 
 // ---- WAV helpers ----

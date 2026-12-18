@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -114,4 +117,34 @@ func TestAlignRoute(t *testing.T) {
 		t.Fatalf("route: %s", rec.Body.String())
 	}
 	t.Logf("route ok: %+v", r)
+}
+
+func TestPruneVoiceCache(t *testing.T) {
+	oldRoot := root
+	root = t.TempDir()
+	defer func() { root = oldRoot }()
+	d := filepath.Join(root, "piper", "cache")
+	os.MkdirAll(d, 0755)
+	big := make([]byte, 1<<20)
+	for i := 0; i < 170; i++ {
+		f := filepath.Join(d, fmt.Sprintf("%03d.wav", i))
+		os.WriteFile(f, big, 0644)
+		mt := time.Now().Add(-time.Duration(170-i) * time.Minute)
+		if i < 5 {
+			mt = time.Now().AddDate(0, 0, -40)
+		}
+		os.Chtimes(f, mt, mt)
+	}
+	os.WriteFile(filepath.Join(d, "cfg-x.json"), []byte("{}"), 0644)
+	n, _ := pruneVoiceCache()
+	left, _ := filepath.Glob(filepath.Join(d, "*.wav"))
+	if len(left) != 100 || n != 70 {
+		t.Fatalf("left %d removed %d", len(left), n)
+	}
+	if _, err := os.Stat(filepath.Join(d, "169.wav")); err != nil {
+		t.Fatal("nieuwste is weg")
+	}
+	if _, err := os.Stat(filepath.Join(d, "cfg-x.json")); err != nil {
+		t.Fatal("config weg")
+	}
 }

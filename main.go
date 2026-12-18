@@ -339,6 +339,11 @@ func main() {
 	bootstrap()
 	loadBlocked()
 	autostartXtts()
+	go func() {
+		if n, b := pruneVoiceCache(); n > 0 {
+			fmt.Printf("  Stem-cache opgeruimd: %d oude opnames (%.0f MB)\n", n, float64(b)/(1<<20))
+		}
+	}()
 	// XTTS-server mee afsluiten als de jukebox stopt (Ctrl+C of venster sluiten).
 	go func() {
 		c := make(chan os.Signal, 1)
