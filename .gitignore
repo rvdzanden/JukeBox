@@ -17,3 +17,14 @@ piper/
 *.onnx.json
 *.wav
 piper_windows_amd64.zip
+__pycache__/
+*.pyc
+settings.json
+namen.json
+quiz.json
+logboek.txt
+teksten-cache/
+xtts/.venv/
+xtts/model/
+xtts/python/
+xtts/uv/

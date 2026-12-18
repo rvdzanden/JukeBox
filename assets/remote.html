@@ -510,7 +510,7 @@ document.querySelectorAll('.tog').forEach(function(el){
     cmd('cfg',{key:k,value:togState[k]});
   };
 });
-var es=new EventSource('events');
+var es=new EventSource('events?lite=1');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
   if(m.type==='reqboard'){

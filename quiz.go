@@ -363,17 +363,3 @@ func registerQuiz(mux *http.ServeMux) {
 		jsonOut(w, map[string]any{"top": quizTopLocked(10)})
 	})
 }
-
-// voor de Feestcheck/README: hoeveel spelers hebben meegedaan
-func quizPlayers() int {
-	quizMu.Lock()
-	defer quizMu.Unlock()
-	quizLoad()
-	n := 0
-	for _, s := range quizScores {
-		if s.Gespeeld > 0 {
-			n++
-		}
-	}
-	return n
-}

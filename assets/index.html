@@ -30,7 +30,6 @@
 #marqwave{display:inline-block}
 .mq{display:inline-block;white-space:pre;animation:mqwave 1.6s ease-in-out infinite;will-change:transform}
 @keyframes mqwave{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-9px) rotate(2.5deg)}}
-@keyframes mqhue{to{filter:hue-rotate(360deg)}}
 @keyframes scrolltxt{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
 .fig img{display:block}
 .fig{position:absolute;z-index:25;pointer-events:none;
@@ -180,16 +179,6 @@ body.lyron #stagetitle{opacity:0!important}
 #fxcanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:45;display:none}
 .reactfig{position:absolute;z-index:34;pointer-events:none;font-size:clamp(46px,8vw,110px);filter:drop-shadow(0 6px 16px rgba(0,0,0,.55));animation:reactfly 4.5s ease-out forwards}
 @keyframes reactfly{0%{transform:translateY(0) scale(.4);opacity:0}12%{opacity:1;transform:translateY(-10vh) scale(1.15)}100%{transform:translateY(-82vh) scale(1);opacity:0}}
-#reqpanel{margin:0 6px 6px;border:1px solid var(--accent);border-radius:12px;background:rgba(255,45,120,.08);overflow:hidden;display:none}
-#reqpanel .rh{padding:8px 12px 5px;font-size:11.5px;letter-spacing:1px;text-transform:uppercase;color:var(--accent);font-weight:800}
-#reqpanel .ri{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid rgba(255,255,255,.06)}
-#reqpanel .ri .tt{flex:1;min-width:0}
-#reqpanel .ri .t{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#reqpanel .ri .a{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#reqpanel .ri button{flex:none;border:0;border-radius:9px;padding:6px 10px;font-size:14px;font-weight:800;cursor:pointer}
-#reqpanel .ok{background:var(--accent2);color:#08312b}
-#reqpanel .no{background:#2a2e3f;color:var(--dim)}
-#reqpanel .blk{background:transparent;color:var(--dim);padding:6px 6px}
 #btnConf{background:rgba(20,22,32,.85);color:var(--text);border:1px solid #2a2e3f;border-radius:11px;padding:10px 13px;cursor:pointer;font-size:15px;font-weight:700}
 #btnConf:hover{border-color:var(--accent)}
 #dash{position:absolute;inset:0;z-index:44;background:#0a0b10;display:none;flex-direction:column;padding:14px;gap:12px;overflow:auto}
@@ -599,7 +588,7 @@ body.lyron #stagetitle{opacity:0!important}
           <div class="desc">Selfies die gasten via de verzoekpagina insturen, zweven af en toe als polaroid door het beeld (net als de GIF's, ook zonder funny mode). Een net ingestuurde selfie komt meteen een keer langs.</div>
           <div class="extra"><span class="k">Hoe vaak</span><select id="sSelfieFloat"><option value="uit">Uit</option><option value="soms">Soms (± elke 45 s)</option><option value="vaak">Vaak (± elke 20 s)</option></select>
             <span class="k" style="min-width:0">Formaat</span><input type="range" id="sSelfieSize" min="60" max="180" step="10" style="flex:1"><span id="sSelfieSizeVal" style="font-size:12px;color:var(--dim);width:60px;text-align:right"></span></div>
-          <div class="extra"><button class="btn" id="sSelfieTest" style="padding:8px 12px;font-size:13px">📸 Laat er nu een langs zweven</button><span id="sSelfieStat" style="font-size:12.5px;color:var(--dim)"></span></div>
+          <div class="extra"><button class="btn" id="sSelfieTest" style="padding:8px 12px;font-size:13px">📸 Laat er nu een langs zweven</button></div>
         </div>
         <div class="set wide">
           <div class="lbl"><b>😜 Funny mode</b><label class="sw"><input type="checkbox" id="sFun"><i></i></label></div>
@@ -1048,7 +1037,6 @@ function hueStart(){
 var mp3Gain=null, LOUD={}, loudBusy={}, ANA_V=3;
 fetch('analysis',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&typeof j==='object')for(var k in j)LOUD[k]=j[k];}).catch(function(){});
 function anaOk(src){var a=LOUD[src];return !!(a&&a.v===ANA_V);}
-function bandsMono(sig){return sig;}
 function analyseBeats(bands,sr,len){
   // bands: [bas,mid,hoog] Float32Arrays (mono, gefilterd)
   var hop=Math.round(sr/100), N=Math.floor(len/hop), w=[1,0.55,0.35];
@@ -1291,28 +1279,36 @@ function beatUpdate(ts){
 }
 // Oude 0..1-energie voor bestaande visuals/plugins: kick-gevoel = puls x bas
 function catEnergy(){var p=BEAT.pulse, b=BEAT.bass;return Math.min(1,BEAT.live||BEAT.src==='energie'?0.25*b+0.75*p*(0.35+0.65*b):Math.pow((Math.cos(BEAT.phase*2*Math.PI)+1)/2,2.2));}
-function energySource(){return BEAT.src==='energie'?'mp3':BEAT.src;}
 var SRCLBL={systeem:'🔊 systeem-audio (app)',mp3:'🎵 mp3 (beat-raster)',energie:'🎵 mp3 (nog geen beat-analyse)',feestritme:'⏱️ feestritme (geen live audio)'};
 var bpmDisp=0;
+// zuinig: alleen schrijven wat echt verandert; tekst hooguit 5x per seconde
+var BPMC={},bpmTxtAt=0;
+function bpmSet(id,prop,v){if(BPMC[id+prop]===v)return;var e=document.getElementById(id);if(!e)return;BPMC[id+prop]=v;
+  if(prop==='text')e.textContent=v;else if(prop==='html')e.innerHTML=v;else if(prop==='nolive')e.classList.toggle('nolive',v);else e.style[prop]=v;}
 function bpmMeter(){
-  var val=document.getElementById('bpmVal');if(!val)return;
+  if(!document.getElementById('bpmVal'))return;
   bpmDisp=BEAT.live?BEAT.bpm:0;
-  var card=document.getElementById('dbpm');if(card)card.classList.toggle('nolive',!BEAT.live);
-  var lvl=document.getElementById('bpmlvl');if(lvl)lvl.style.width=Math.round(Math.min(1,BEAT.bass)*100)+'%';
-  val.textContent=BEAT.live?(BEAT.bpm>=100?Math.round(BEAT.bpm):BEAT.bpm.toFixed(1)):'--';
-  var se=document.getElementById('bpmSrc');if(se)se.textContent=(SRCLBL[BEAT.src]||BEAT.src)+(BEAT.live?' · zekerheid '+Math.round(BEAT.conf*100)+'%':'');
-  var dot=document.getElementById('bpmDot');if(dot)dot.style.opacity=(0.2+BEAT.pulse*0.8).toFixed(2);
-  var lv=document.getElementById('sBeatLive');
-  if(lv)lv.innerHTML=BEAT.live?'<b style="color:var(--accent2)">'+BEAT.bpm.toFixed(1)+' BPM</b> · '+(SRCLBL[BEAT.src]||BEAT.src)+' · zekerheid '+Math.round(BEAT.conf*100)+'%':'Geen live beat — '+(SRCLBL[BEAT.src]||'');
-  var bd=document.getElementById('sBeatDot');if(bd){bd.style.opacity=(0.15+BEAT.pulse*0.85).toFixed(2);bd.style.transform='scale('+(0.8+BEAT.pulse*0.5)+')';}
+  bpmSet('dbpm','nolive',!BEAT.live);
+  bpmSet('bpmlvl','width',Math.round(Math.min(1,BEAT.bass)*20)*5+'%');
+  bpmSet('bpmDot','opacity',(0.2+BEAT.pulse*0.8).toFixed(1));
+  var now=performance.now();
+  if(now-bpmTxtAt>=200){bpmTxtAt=now;
+    bpmSet('bpmVal','text',BEAT.live?(BEAT.bpm>=100?String(Math.round(BEAT.bpm)):BEAT.bpm.toFixed(1)):'--');
+    bpmSet('bpmSrc','text',(SRCLBL[BEAT.src]||BEAT.src)+(BEAT.live?' · zekerheid '+Math.round(BEAT.conf*100)+'%':''));
+    var c=document.getElementById('cfg');
+    if(c&&c.classList.contains('open'))bpmSet('sBeatLive','html',BEAT.live?'<b style="color:var(--accent2)">'+BEAT.bpm.toFixed(1)+' BPM</b> · '+(SRCLBL[BEAT.src]||BEAT.src)+' · zekerheid '+Math.round(BEAT.conf*100)+'%':'Geen live beat — '+(SRCLBL[BEAT.src]||''));
+  }
+  var bd=document.getElementById('sBeatDot');if(bd&&bd.offsetParent){bd.style.opacity=(0.15+BEAT.pulse*0.85).toFixed(2);bd.style.transform='scale('+(0.8+BEAT.pulse*0.5)+')';}
 }
+var catWasOn=true;
 function catLoop(ts){
   requestAnimationFrame(catLoop);
   try{beatUpdate(ts);}catch(e){}
   try{bpmMeter();}catch(e){}
   var el=document.getElementById('cat');
   var visible=CFG.cat||catBig;
-  if(!visible){el.classList.remove('on');el.classList.remove('big');return;}
+  if(!visible){if(catWasOn){el.classList.remove('on');el.classList.remove('big');catWasOn=false;}return;}
+  catWasOn=true;
   el.classList.add('on');
   el.classList.toggle('big',catBig);
   var w=catBig?Math.round(Math.min(window.innerHeight*0.58,window.innerWidth*0.42)):Math.round(190*CFG.catSize/100);
@@ -3149,7 +3145,7 @@ function autoDJFill(){
 var boardSeen={};
 var LASTBOARD=[];
 function adminOn(){return !IS_DISPLAY&&CFG.adminMode;}
-var dashPrevSet=false,reactCount=0,selfieT=null;
+var reactCount=0,selfieT=null;
 function fmtT(s){s=Math.max(0,Math.round(s||0));var m=Math.floor(s/60),ss=s%60;return m+':'+(ss<10?'0':'')+ss;}
 function getProg(){
   var t=TRACKS[idx]||{},ty=t.type||'yt';
@@ -3495,7 +3491,6 @@ function djPlaySegs(segs,done,noDuck,engine){
     a.play().catch(end);
   }).catch(function(){ toast('🎙️ DJ-stem mislukt'); end(); });
 }
-function djSpeak(text,done){ djPlaySegs([{t:djCleanText(text)+(/[.!?]$/.test(text)?'':'!'),voice:CFG.djVoicePiper||'',lang:'nl'}],done); }
 function djSpeakLine(line,ctx){ djPlaySegs(djLineSegs(line,ctx)); }
 function djFill(t,ctx){return String(t).replace(/\{(\w+)\}/g,function(_,k){return ctx[k]!=null?ctx[k]:'';});}
 // Kies een regel die de laatste tijd niet gebruikt is (herhaling verraadt een computerstem).
@@ -3533,7 +3528,6 @@ function djTijd(d){
 }
 // tempo van een nummer zelf (gemeten bij de analyse van eigen mp3's); live-tempo hoort bij het vórige nummer
 function djTrackBpm(t){var a=t&&t.src&&LOUD[t.src];return a&&a.bpm?Math.round(a.bpm):0;}
-function djLiveBpm(){return (BEAT.live&&BEAT.conf>=0.3)?Math.round(BEAT.bpm):0;}
 function djCtxFor(t,nx,prevT){
   var n=djTrackNames(t,true), nn=nx?djTrackNames(nx,true):{titel:''}, pn=prevT?djTrackNames(prevT,true):{titel:''};
   return {artiest:n.artiest,titel:n.titel,volgende:nn.titel,vorige:pn.titel,naam:t.reqBy||'',feest:(CFG.partyName||'').trim(),
@@ -4094,6 +4088,7 @@ function lyrDashUI(){
   el.querySelectorAll('button').forEach(function(b){b.disabled=LYR.state!=='ok';b.style.opacity=LYR.state==='ok'?'':'.4';});
 }
 setInterval(function(){try{lyrDashUI();}catch(e){}},1000);
+var lyrFs='',lyrP='';
 function lyrUpdate(force){
   var box=document.getElementById('lyrics'); if(!box)return;
   var hide=function(){if(lyrOn||force){box.classList.remove('on');document.body.classList.remove('lyron');lyrOn=false;}};
@@ -4123,12 +4118,12 @@ function lyrUpdate(force){
     if(up&&up.t-pos<3){nxtTxt=up.x;curTxt='♪';}
     else{hide();return;}
   }
-  var sz=(CFG.lyricsSize||100)/100;
-  box.style.fontSize='calc('+(3.6*sz).toFixed(2)+'vmin + 6px)';
-  document.getElementById('lyrNxt').style.fontSize='0.58em';
+  var fs='calc('+(3.6*(CFG.lyricsSize||100)/100).toFixed(2)+'vmin + 6px)';
+  if(lyrFs!==fs){box.style.fontSize=fs;document.getElementById('lyrNxt').style.fontSize='0.58em';lyrFs=fs;}
   var ce=document.getElementById('lyrCur');
   if(lyrShown!==curTxt||force){ce.textContent=curTxt;lyrShown=curTxt;}
-  ce.style.setProperty('--p',(curTxt==='♪'?0:p*100).toFixed(1)+'%');
+  var pv=(curTxt==='♪'?0:p*100).toFixed(1)+'%';
+  if(lyrP!==pv||force){ce.style.setProperty('--p',pv);lyrP=pv;}
   if(lyrNext!==nxtTxt||force){document.getElementById('lyrNxt').textContent=nxtTxt;lyrNext=nxtTxt;}
   if(!lyrOn){box.classList.add('on');document.body.classList.add('lyron');lyrOn=true;}
 }

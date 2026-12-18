@@ -351,11 +351,15 @@ func main() {
 	mux := http.NewServeMux()
 
 	var muClients sync.Mutex
-	clients := map[chan string]bool{}
+	clients := map[chan string]bool{} // waarde: true = "lite" (telefoons: geen beat-stroom)
 	lastState := ""
 	broadcast := func(msg string) {
+		aud := strings.HasPrefix(msg, `{"type":"aud"`) || strings.HasPrefix(msg, `{"type":"pos"`)
 		muClients.Lock()
-		for c := range clients {
+		for c, lite := range clients {
+			if lite && aud {
+				continue // beat-stroom (~30/s) en afspeelpositie: telefoons doen er niets mee
+			}
 			select {
 			case c <- msg:
 			default:
@@ -381,7 +385,7 @@ func main() {
 		w.Header().Set("Cache-Control", "no-store")
 		ch := make(chan string, 32)
 		muClients.Lock()
-		clients[ch] = true
+		clients[ch] = r.URL.Query().Get("lite") == "1"
 		muClients.Unlock()
 		defer func() { muClients.Lock(); delete(clients, ch); muClients.Unlock() }()
 		fmt.Fprintf(w, "data: {\"type\":\"hello\"}\n\n")

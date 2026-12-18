@@ -310,7 +310,7 @@ setInterval(function(){
   else if(QZ.hideAt&&Date.now()>QZ.hideAt){QZ.hideAt=0;qzEl('quiz').classList.remove('on');document.body.classList.remove('qzon');}
 },100);
 fetch('quiz/state').then(function(r){return r.json();}).then(function(j){if(j&&j.actief)qzShow(j.actief);}).catch(function(){});
-var es=new EventSource('events');
+var es=new EventSource('events?lite=1');
 es.onmessage=function(ev){
   var m;try{m=JSON.parse(ev.data)}catch(e){return}
   if(m.type==='quiz'){
